@@ -39,6 +39,8 @@ mod time;
 pub(crate) mod vehicles;
 
 #[cfg(test)]
+pub(crate) mod fight_harness;
+#[cfg(test)]
 mod movement_tests;
 #[cfg(test)]
 mod sandbox_load_tests;

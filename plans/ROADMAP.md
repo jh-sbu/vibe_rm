@@ -2370,8 +2370,16 @@ readings are applied (see Done; autotest23 and autotest24's on
      casters per kind of effect, target selection and combat groups. It
      replaces spawn-only loadouts, the `REARM_DELAY` stopgap and the spell
      pick in `update_combat_spells`. Step 0 is done
-     (`research/combat-ai.md`, `research/autotest31.md`); step 1 (a fight
-     harness) is next. Disarmed NPCs picking a weapon back up, blocked on evidence
+     (`research/combat-ai.md`, `research/autotest31.md`); step 1 too
+     (`src/ai/fight_harness.rs`, traces in `src/ai/fight_traces/`); step
+     2 (the blackboard) is next.
+   - Found by the fight harness: a fighter whose attack the graph refuses
+     while it is still drawing is marked sheathed (`src/ai/mod.rs`, the
+     refused attack), the readiness pass draws it again, and the draw
+     restarts. It loops every 10 frames: in the harness's duel A lost about
+     2 s at the start and 4 s later on, and the archer scenario's swordsman
+     several seconds. Pinned as it is in the traces; fixing it changes
+     them on purpose. Disarmed NPCs picking a weapon back up, blocked on evidence
      until now (UESP gives none), was seen in autotest30 (11 to 27 s after,
      with nothing carried) and is the plan's step 7.
    - Blocked, waiting on evidence (details in `plans/ai-depth.md`, "Left

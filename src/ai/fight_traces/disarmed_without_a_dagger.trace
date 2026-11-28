@@ -1,0 +1,94 @@
+  0.03 A holds IronMace
+  0.03 B holds IronSword
+  1.03 A combat state 1 at B
+  1.03 B combat state 1 at A
+  1.03 A drawn on
+  1.03 A targets B
+  1.03 B drawn on
+  1.03 B targets A
+  1.83 A drawn off
+  1.83 B drawn off
+  1.87 A drawn on
+  1.87 B drawn on
+  2.17 A drawn off
+  2.17 B drawn off
+  2.20 A drawn on
+  2.20 B drawn on
+  2.50 B drawn off
+  2.53 B drawn on
+  2.83 B drawn off
+  2.87 B drawn on
+  3.17 B drawn off
+  3.20 A guard on
+  3.20 B drawn on
+  3.47 A guard off
+  3.50 A swing on
+  3.50 B drawn off
+  3.50 A disarmed
+  3.53 A holds none
+  3.53 B drawn on
+  3.83 B drawn off
+  3.87 B drawn on
+  4.17 B drawn off
+  4.20 B drawn on
+  4.50 B swing on
+  4.60 A swing off
+  4.87 A hit by B with IronSword
+  5.60 B swing off
+  5.80 A swing on
+  6.30 B hit by A with Unarmed
+  6.70 B swing on
+  6.90 A swing off
+  7.07 A hit by B with IronSword
+  7.80 B swing off
+  8.20 B swing on
+  8.23 A guard on
+  8.57 A hit+blocked by B with Unarmed
+  9.23 A guard off
+  9.27 A swing on
+  9.30 B swing off
+  9.53 B hit+power+bash by A with Unarmed
+ 10.17 A swing off
+ 10.53 B drawn off
+ 10.57 B drawn on
+ 10.87 A swing on
+ 10.87 B drawn off
+ 10.90 B drawn on
+ 11.20 B drawn off
+ 11.23 B drawn on
+ 11.37 B hit by A with Unarmed
+ 11.53 B drawn off
+ 11.57 B drawn on
+ 11.87 B drawn off
+ 11.90 B drawn on
+ 11.97 A swing off
+ 12.20 B drawn off
+ 12.23 B drawn on
+ 12.53 B drawn off
+ 12.57 A guard on
+ 12.57 B drawn on
+ 12.87 B drawn off
+ 12.90 B drawn on
+ 13.20 B drawn off
+ 13.23 B drawn on
+ 13.53 B drawn off
+ 13.57 B drawn on
+ 13.77 A guard off
+ 13.80 A swing on
+ 13.87 B drawn off
+ 13.90 B drawn on
+ 14.20 B swing on
+ 14.30 B hit by A with Unarmed
+ 14.57 A hit by B with Unarmed
+ 14.90 A swing off
+ 15.13 A guard on
+ 15.30 B swing off
+ 16.50 B swing on
+ 16.87 A hit+blocked by B with IronSword
+ 17.03 A guard off
+ 17.07 A swing on
+ 17.57 B hit by A with Unarmed
+ 17.60 B swing off
+ 18.17 A swing off
+end A health 0.729
+end B health 0.742

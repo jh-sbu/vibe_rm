@@ -1,0 +1,100 @@
+  0.03 A holds IronMace
+  0.03 B holds IronSword
+  1.03 A combat state 1 at B
+  1.03 B combat state 1 at A
+  1.03 A drawn on
+  1.03 A targets B
+  1.03 B drawn on
+  1.03 B targets A
+  1.83 A drawn off
+  1.83 B drawn off
+  1.87 A drawn on
+  1.87 B drawn on
+  2.17 A drawn off
+  2.17 B drawn off
+  2.20 A drawn on
+  2.20 B drawn on
+  2.50 B drawn off
+  2.53 B drawn on
+  2.83 B drawn off
+  2.87 B drawn on
+  3.17 B drawn off
+  3.20 A guard on
+  3.20 B drawn on
+  3.47 A guard off
+  3.50 A swing on
+  3.50 B drawn off
+  3.53 B drawn on
+  3.83 B drawn off
+  3.87 B drawn on
+  3.93 B hit by A with IronMace
+  4.17 B drawn off
+  4.20 B drawn on
+  4.50 B swing on
+  4.60 A swing off
+  4.87 A hit by B with Unarmed
+  5.60 B swing off
+  5.80 A swing on
+  6.23 B hit by A with IronMace
+  6.90 A swing off
+  6.93 B swing on
+  7.30 A hit by B with IronSword
+  7.97 A swing on
+  8.03 B swing off
+  8.40 B hit by A with IronMace
+  8.40 B swing on
+  8.77 A hit by B with Unarmed
+  9.07 A swing off
+  9.50 B swing off
+ 10.03 A swing on
+ 10.30 B swing on
+ 10.47 B hit by A with IronMace
+ 10.67 A hit by B with Unarmed
+ 11.13 A swing off
+ 11.40 B swing off
+ 11.73 A swing on
+ 12.03 B swing on
+ 12.40 A hit by B with IronSword
+ 12.83 A swing off
+ 13.13 B swing off
+ 14.43 B swing on
+ 14.50 A hit+bash by B with IronSword
+ 15.33 B swing off
+ 16.23 A drawn off
+ 16.23 B swing on
+ 16.27 A drawn on
+ 16.30 A hit+bash by B with IronSword
+ 16.57 A drawn off
+ 16.60 A drawn on
+ 16.90 A drawn off
+ 16.93 A drawn on
+ 17.13 B swing off
+ 17.23 A drawn off
+ 17.27 A drawn on
+ 17.27 B guard on
+ 17.57 A drawn off
+ 17.60 A drawn on
+ 17.90 A drawn off
+ 17.93 A drawn on
+ 18.23 A drawn off
+ 18.27 A drawn on
+ 18.33 B guard off
+ 18.53 B swing on
+ 18.57 A drawn off
+ 18.60 A drawn on
+ 18.90 A hit by B with Unarmed
+ 18.90 A drawn off
+ 18.93 A drawn on
+ 19.23 A drawn off
+ 19.27 A drawn on
+ 19.57 A drawn off
+ 19.60 A drawn on
+ 19.63 B swing off
+ 19.90 A drawn off
+ 19.93 A drawn on
+ 20.23 A swing on
+ 20.67 B hit by A with IronMace
+ 20.97 B drawn off
+ 21.00 B drawn on
+end A health 0.635
+end B health 0.421

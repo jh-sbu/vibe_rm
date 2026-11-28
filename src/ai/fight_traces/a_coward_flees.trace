@@ -1,0 +1,16 @@
+  0.03 Coward holds IronMace
+  0.03 B holds SteelWarhammer
+  1.03 Coward combat state 1 at B
+  1.03 B combat state 1 at Coward
+  1.03 Coward drawn on
+  1.03 Coward flee on
+  1.03 Coward targets B
+  1.03 B drawn on
+  1.03 B targets Coward
+  3.57 Coward drawn off
+  5.03 B swing on
+  6.13 B swing off
+ 18.03 B swing on
+ 19.13 B swing off
+end Coward health 1.000
+end B health 1.000

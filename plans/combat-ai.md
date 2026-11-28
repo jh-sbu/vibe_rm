@@ -2,8 +2,9 @@
 
 **Status: step 0 done** (2026-11-28): `research/combat-ai.md`, and
 `test-mod autotest31` run in SE (`research/autotest31.md`). Its swing
-timing was a test fault and needs a rerun before step 4. Steps 1 on not
-started.
+timing was a test fault and needs a rerun before step 4. Step 1 done
+(2026-11-28): `src/ai/fight_harness.rs`, its traces in
+`src/ai/fight_traces/`. Steps 2 on not started.
 
 Today's combat AI chooses what to do through a fixed list of checks, run
 every frame, with timers tuned by hand. It has no step where a fighter weighs
@@ -162,6 +163,17 @@ each sub-step is one commit.
   fleeing below its confidence, a disarmed fighter with and without a
   dagger. These become the refactor checks for steps 2 and 3, and the
   baseline the later steps change on purpose.
+- Done: vanilla actors (their races' attack data, combat styles and
+  graphs) in the empty `WarehouseFurniture`, the player in their factions
+  and out of the way, the whole frame (`Engine::update`) at 30 frames a
+  second from a fixed seed. The trace is the script events the frame
+  queues (`OnHit` and its flags, `OnSpellCast`, equips, combat state,
+  bleedout, death) and, polled each frame, swings, guards, casting,
+  drawing, fleeing, target and the weapon in hand: nothing of
+  `ai::combat`'s internals. Each scenario's trace is a snapshot in
+  `src/ai/fight_traces/` (`VRM_BLESS=1` rewrites them); a run repeats
+  exactly. Run: `cargo test --bin vibe_rm fight_harness --
+  --include-ignored`.
 
 ### 2. Blackboard (refactor)
 

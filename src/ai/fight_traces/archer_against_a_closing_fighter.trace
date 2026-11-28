@@ -1,0 +1,73 @@
+  0.03 Archer holds HuntingBow
+  0.03 B holds IronSword
+  1.03 Archer combat state 1 at B
+  1.03 B combat state 1 at Archer
+  1.03 Archer drawn on
+  1.03 Archer targets B
+  1.03 B drawn on
+  1.03 B targets Archer
+  1.83 B drawn off
+  1.87 B drawn on
+  2.17 B drawn off
+  2.20 B drawn on
+  2.50 B drawn off
+  2.53 B drawn on
+  2.87 B drawn off
+  2.90 B drawn on
+  3.23 B drawn off
+  3.27 B drawn on
+  3.60 B drawn off
+  3.63 B drawn on
+  3.97 B drawn off
+  4.00 B drawn on
+  4.33 B drawn off
+  4.37 B drawn on
+  4.73 B drawn off
+  4.77 B drawn on
+  5.10 B drawn off
+  5.13 B drawn on
+  5.43 B drawn off
+  5.47 B drawn on
+  5.83 B drawn off
+  5.87 B drawn on
+  6.20 B drawn off
+  6.23 B drawn on
+  6.57 B drawn off
+  6.60 B drawn on
+  6.93 B drawn off
+  6.97 B drawn on
+  7.30 B drawn off
+  7.33 B drawn on
+  7.67 B drawn off
+  7.70 B drawn on
+  8.03 B drawn off
+  8.07 B drawn on
+  8.37 B drawn off
+  8.40 B drawn on
+  8.70 B drawn off
+  8.73 B drawn on
+  9.03 B drawn off
+  9.07 B drawn on
+  9.37 B drawn off
+  9.40 B drawn on
+  9.70 B swing on
+ 10.07 Archer hit by B with Unarmed
+ 10.10 B hit by Archer with HuntingBow
+ 10.80 B swing off
+ 11.17 B swing on
+ 11.53 Archer hit by B with Unarmed
+ 12.27 B swing off
+ 12.60 B swing on
+ 12.97 Archer hit by B with Unarmed
+ 13.70 B swing off
+ 15.10 B swing on
+ 15.80 Archer hit+power by B with IronSword
+ 16.20 B swing off
+ 16.30 Archer hit+power by B with IronSword
+ 17.60 B swing on
+ 17.97 Archer hit by B with IronSword
+ 18.70 B swing off
+ 19.87 B swing on
+ 20.97 B swing off
+end Archer health 0.254
+end B health 0.807
