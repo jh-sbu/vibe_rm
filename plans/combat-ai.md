@@ -1,0 +1,314 @@
+# Plan: restructure combat AI around evaluated options
+
+**Status: drafted** (2026-11-28). Nothing implemented yet.
+
+Today's combat AI chooses what to do through a fixed list of checks, run
+every frame, with timers tuned by hand. It has no step where a fighter weighs
+its options, so every timing the SE batches measure ends up as a constant of
+its own. `REARM_DELAY` (2.8 s, `src/disarm.rs`, autotest30) is the latest
+example. This plan replaces that layer with one where fighters score what
+they could do and use, re-check on general timers, and act through their
+animation graphs. Timings should then come from a few shared parameters and
+the animations, not one constant per reading.
+
+## Where things stand
+
+- **Data, kept as is.** `CombatStats::of` (`src/ai/combat.rs`) reads the
+  race's attack data (`ATKR`/`ATKD`), the combat style (`CSTY`: `CSGD`,
+  `CSME`, `CSCR`, `CSLR`, `DATA` flags) and `AIDT`. `CombatSettings` reads
+  the game settings for armour, blocking, stamina, bashing and sneak attacks.
+  Blows are resolved by `resolve_swings` / `land_blow`.
+- **Per-fight state.** `Combat` (`combat.rs:806`) is one fight against one
+  fixed `target`, with about 40 fields of timers and flags (`cooldown`,
+  `swing`, `guard`, `maneuver`, `ward_keep`, `threat_check`, `unseen`, ...).
+  There's no explicit state: what the fighter is doing is whichever timers
+  are still running. `SavedFight` (`FGHT`, `src/save/fights.rs`) keeps a few
+  of them.
+- **The decision cascade.** `ActorRuntime::combat_step` (`combat.rs:1402`)
+  checks, in order: fleeing, swimming, drawing, mid-swing, guard and
+  counter-bash, self-target spell, bow (`archer_step`), offensive spell
+  (`caster_step`), out of reach (chase), cooldown (maneuver), facing, bash
+  roll, attack pick. Swings last `SWING_TIME` (1.1 s); cooldowns are
+  `SWING_TIME + U(0.3, 1.4)` (+`U(0.5, 1.0)` for power attacks).
+- **Decisions in separate passes, at different rates** (`update_actors`,
+  `src/ai/mod.rs:4041`):
+  - `update_combat_spells` (`src/casting.rs:1019`): every frame, heal >
+    ward > staff/offensive, each the most expensive affordable.
+  - `update_weapon_readiness`, `update_rearming`: before the actor loop.
+  - `update_guards` (who blocks), `update_combat_shouts`, `update_threat`
+    (flee, every `fCombatThreatRatioUpdateTime`), `detect_enemies` (every
+    1 s): after it.
+- **How a fighter fights comes from cached flags** on `ActorRuntime` (`bow`,
+  `combat_spell`, `hands`, `weapon_reach`), set from the inventory by `wield`,
+  `redress` and the torch code. Weapons are chosen once, at spawn
+  (`equip_weapons`, `src/world/inventory.rs:1066`). After that, only gifts
+  (`take_up_if_better`) and the disarm stopgap call `best_weapon`.
+- **Not possible today:** switching between bow and blade, drinking potions,
+  using scrolls, picking a weapon up, changing target, sharing what one
+  member of a side knows with the others.
+- About 57 constants across `combat.rs`, `archery.rs`, `casters.rs` and
+  `threat.rs`, several marked "tuned by eye" or "no source".
+
+## The target structure
+
+The structure follows the names and layouts in `refs/CommonLibSSE-NG`
+(`CombatController.h`, `CombatInventory.h`, `CombatGroup.h`,
+`CombatState.h`, the `CombatInventoryItem*` and `CombatMagicCaster*`
+headers). They give the shape only. What each part decides is ours, from
+the game's data and SE readings.
+
+1. **`CombatGroup`**: one per side. For each enemy: how well it's detected,
+   last known location and time, search location, attacker count. For each
+   member: a threat value refreshed on a group timer.
+2. **`CombatController`**: one per fighter, replacing `Combat`. Owns the
+   target selector, inventory, blackboard, behaviour layer and aim.
+3. **Target selection**: candidates scored on a timer.
+4. **`CombatInventory`**: everything the fighter could use (carried weapons,
+   weapons lying nearby, spells, staves, scrolls, potions, shouts), each with
+   a score and min/optimal/max range, re-checked on its own timer and on
+   events. Its output is the loadout it wants; actions put it in hand.
+5. **Magic casters**, one per kind of effect (Offensive, Restore, Ward,
+   Summon, Cloak, Paralyze, Disarm, Stagger, Invisibility, Reanimate,
+   BoundItem, Light, Script, TargetEffect), each deciding when its spell is
+   worth casting.
+6. **Behaviour layer**: actions with conditions and scores (approach, melee,
+   power attack, bash, block, counter-bash, shoot, cast, the combat style's
+   maneuvers, flee, search, pick up, equip, use item, shout). A selector runs
+   one at a time and keeps it until it ends or something more urgent comes
+   up. A running action talks to the graph, and ends on the graph's events.
+7. **Blackboard**: the facts all actions read, gathered once a frame.
+8. **Aim and combat areas**: aiming ahead of moving targets; where a fighter
+   may go.
+
+What the data already gives the inventory and behaviour layer (xEdit's
+`wbDefinitionsTES5.pas`, `CSTY`): `CSGD` "Equipment Score Mult" for Melee,
+Magic, Ranged, Shout, Unarmed and Staff; "Group Offensive Mult"; "Avoid
+Threat Chance"; the `CSME` melee multipliers including "Special Attack
+Mult"; `CSCR` close range (circle, fallback, flank distance, stalk time);
+`CSLR` long range (strafe); `CSFL` flight; flags Dueling, Flanking, Allow
+Dual Wielding. Settings in `Skyrim.esm` that name the same ideas:
+`fCombatAbsoluteMaxRangeMult`, `fCombatCurrentWeaponAbsoluteMaxRangeMult`,
+`fCombatItemRestoreTimer`, `fCombatThreatRatioUpdateTime`. No public source
+found says how they are used; step 0 records their values and step 5 tests
+them as candidates.
+
+## Ground rules
+
+- Public sources only, as `AGENTS.md` says. CommonLibSSE-NG gives names and
+  layouts, never rules, timings or scoring: the plan must not claim that it
+  does. SE's combat behaviour tree is engine code, not data, so its shape is
+  our design, fitted to readings.
+- **The readings must keep agreeing.** Every `known_ambiguities/` note that
+  says ours agrees with SE stays true at each step, in particular
+  `combat-movement.md`, `combat-fleeing.md`, `combat-assistance.md`,
+  `combat-state.md`, `combat-conditions.md`, `npc-healing.md`, `wards.md`,
+  `power-bash.md`, `disarm.md`, `staffs.md`, `archery-ammunition.md`,
+  `shouts.md`, `followers.md`, `critical-hits.md`. A step that changes one
+  on purpose says so and updates the note.
+- **Fewer, shared parameters.** A new timer or weight must explain more than
+  one reading, or be read from the data. A constant that fits only one
+  reading is a sign the structure is wrong: record it in
+  `known_ambiguities/` as a stopgap, as `REARM_DELAY` is now.
+- Steps 1 to 3 are refactors: every existing test passes unchanged and the
+  fight harness (step 1) gives the same results.
+- New saved state goes in optional `FGHT` fields (or a new optional section)
+  with a legacy default, a continuity test and a legacy-load test.
+- SE probes are built as checkpointed `autotest21::Batch` batches in the
+  pens, with report pages of about 20 lines. They don't hold a step back:
+  a step ships with its choice recorded and the probe queued.
+- `cargo fmt` before each commit; a ROADMAP update when a step lands.
+
+## Steps
+
+Each numbered step is one commit unless it lists sub-steps, in which case
+each sub-step is one commit.
+
+### 0. Research note and SE batch
+
+- `research/combat-ai.md`: the CommonLibSSE-NG layouts this plan uses (as
+  names and layouts), the `CSTY` fields and the combat settings above with
+  their `Skyrim.esm` values (and the defaults of those it doesn't set), and
+  what UESP says about NPCs switching weapons, using potions and picking up
+  weapons. Keep source claims apart from inference.
+- `test-mod` batch (next free autotest number), in the pens:
+  - **Rearming again**: disarmed out of combat, then fighting again: when
+    it draws a carried weapon, if ever.
+  - **Bow and blade**: an archer carrying a sword, its opponent closing from
+    2000 units, and one already in melee reach: when and at what distance it
+    switches, both ways.
+  - **Potions**: a fighter carrying a healing potion, hurt to 50%, 30%, 15%:
+    when it drinks, how soon a second time (`fCombatItemRestoreTimer`).
+  - **Weapons on the floor**: a sword and a dagger lying at 100 and 500
+    units from a disarmed fighter with nothing carried: which, when; and
+    with a worse weapon carried, whether it still goes for the better one.
+  - **Retargeting**: two opponents, one closer, the other the one that hit
+    it last; does it switch, and when.
+  - **Shared knowledge**: two allies, one with a line of sight to the
+    player and one without: does the second come, and how fast.
+  - **Swing timing**: a fighter's attack event to its next, at offensive
+    0.25 and 1, to compare with `SWING_TIME` and the cooldown ranges.
+
+### 1. A fight harness (tests)
+
+- A headless test helper that sets up two or more actors from synthetic
+  records (or vanilla ones where a fixture test needs them), runs N seconds
+  of `update_actors`, and returns a trace: attacks, blocks, bashes, casts,
+  equips, target, fleeing, deaths, with times.
+- Pin today's behaviour with it: melee duel, archer against a closing
+  fighter, caster out of magicka, the Vigilant healing at 20%, a fighter
+  fleeing below its confidence, a disarmed fighter with and without a
+  dagger. These become the refactor checks for steps 2 and 3, and the
+  baseline the later steps change on purpose.
+
+### 2. Blackboard (refactor)
+
+- `ai::combat::Blackboard`, built once a frame for each fighter: distance and
+  direction to the target, whether it's guarding or mid-swing, a clear shot,
+  incoming spells, health/stamina/magicka fractions, bash options in reach,
+  held or restrained.
+- Removes the fields the engine writes onto `Combat` each frame
+  (`target_guarding`, `bash`, `clear_shot`, `counter`). No change in
+  behaviour.
+
+### 3. Actions and a selector (refactor)
+
+- `ai::combat::action`: an `Action` trait (or enum) with `applies`,
+  `score`, `start`, `step` (returns graph events) and `done`, and a selector
+  that reproduces `combat_step`'s order exactly, as fixed priorities.
+- Sub-steps:
+  - 3a. Melee: approach, maneuver, attack, power attack, bash.
+  - 3b. Guard and counter-bash, moving the decision out of `update_guards`.
+  - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
+  - 3d. Flee and shouts, moving the decisions out of `update_threat` and
+    `update_combat_shouts` (the threat ratio stays in `threat.rs`).
+- No change in behaviour: the harness traces match step 1's.
+
+### 4. Durations from the graph
+
+- Actions end on the graph's events, not timers: a swing ends when the
+  attack is over in the graph, a draw on `weaponDraw`, an equip on
+  `MRh_Equipped_Event` / `MLh_Equipped_Event` (all already raised to
+  `ActorRuntime`). Which event marks the end of an attack needs checking in
+  the vanilla behaviour graphs (game assets): candidates are the attack
+  state's exit and the events around `HitFrame`. Record the choice in
+  `known_ambiguities/combat-movement.md`.
+- Remove `SWING_TIME`. Fit the remaining cooldown again to step 0's swing
+  timing and the existing readings, and update the notes.
+
+### 5. `CombatInventory`
+
+- `ai::combat::inventory`: items with kind, score and min/optimal/max range.
+  Weapons score by damage and the combat style's `CSGD` Equipment Score
+  Mult for their kind, unarmed too; staves and spells as step 6 gives them.
+- What the fighter wants is re-checked on an inventory timer and on events
+  (equipment lost or added, magicka or ammunition running out, the target's
+  distance leaving the current item's range). An `Equip` action puts it in
+  hand through the graph (unequip, equip, draw), so the time to switch is
+  the timer plus the animations.
+- Remove `update_rearming` and `REARM_DELAY`; the cached `bow`,
+  `weapon_reach` and `hands` follow from what the inventory has put in hand.
+  `equip_weapons` stays for the loadout at spawn only.
+- Fit the timer to autotest30's rearm (2.75 to 2.79 s) and step 0's
+  rearming-again and bow-and-blade readings together. If one timer can't fit
+  them all, record that in `known_ambiguities/disarm.md` and stop to revise
+  this step rather than adding a constant per case.
+- Saves: the inventory's timer (optional `FGHT` field).
+
+### 6. Magic casters
+
+- One module per kind of effect, as listed above. Each reports whether its
+  spell is worth casting now and how much, for the inventory to compare with
+  weapons:
+  - 6a. Offensive, Restore and Ward: move `update_combat_spells`'s pick
+    here. Its heal-below-20%, stop-near-25% rule (`npc-healing.md`) stays
+    as Restore's rule.
+  - 6b. Summon, Reanimate, BoundItem, Cloak, Light: cast before or during
+    the fight when not already in effect.
+  - 6c. Paralyze, Stagger, Disarm, Invisibility, TargetEffect, Script.
+- Staves become inventory items using the same casters.
+- Fit to the open Vigilant readings (a heal in bleedout once in three; the
+  first heal not at once below the line) as far as they go.
+
+### 7. Items: potions, scrolls, weapons on the floor
+
+- Potions and scrolls as inventory items; a `UseItem` action (drink, read)
+  through the graph; the restore timer from step 0.
+- Weapons lying nearby as inventory candidates, scored lower by their
+  distance; a `PickUp` action that walks there over the navmesh and takes
+  it (reusing the acquire code in `src/ai/acquire_flee.rs` where it fits).
+- Fit to autotest30's pickup (11 to 27 s with no weapon carried) and step
+  0's floor-weapon readings. The Vigilant's potion with no magicka
+  (`npc-healing.md`) should follow.
+
+### 8. Target selection
+
+- A target selector scoring the enemies the fighter (or, after step 9, its
+  group) knows of: distance, detection, who hit it, attackers already on
+  each, threat. Re-checked on a timer and when the current target dies,
+  flees or is lost.
+- Fury's "the player who cast it if it finds them, else the nearest it
+  finds" (`known_ambiguities/magic.md`) should come out of the scoring;
+  commanded actors and followers keep their own rules
+  (`combat-assistance.md`, `followers.md`).
+- Fit to step 0's retargeting readings.
+
+### 9. `CombatGroup`
+
+- Groups for each side; what members know of each enemy (detection, last
+  seen, search location) shared through the group; threat values refreshed
+  on the group's timer, used by `threat.rs` for the side's strength.
+- Moves `fight_to_join` and the search out of the single fighter.
+- Saves: groups as a new optional section, rebuilt from the members' fights
+  if missing.
+- Fit to step 0's shared-knowledge readings and keep `combat-fleeing.md`
+  and `combat-assistance.md` agreeing.
+
+### 10. Aim and combat areas
+
+- Aiming ahead of moving targets for archers and casters (now: at where the
+  target is).
+- Combat areas: where a fighter may go (its package's area where one
+  limits it, held or restrained in place, the navmesh it is on). The open
+  item about a frenzied NPC finding an actor in another pen may belong here
+  or in detection; check which first.
+
+### 11. Clean-up
+
+- Remove the passes and constants the steps above made unused; list what
+  constants are left, each with its source or its ambiguity note.
+- Update `known_ambiguities/` notes that described the old structure, and
+  ROADMAP.
+
+## Order and dependencies
+
+0 can run in parallel with 1 to 3. 1 comes before 2 and 3. 4 needs 3. 5
+needs 3 and 4. 6 and 7 need 5. 8 needs 3; 9 needs 8. 10 needs 3. 11 last.
+Steps 0 to 5 settle the disarm question; 6 and 7 the Vigilant's.
+
+## Risks
+
+- Regressions against about 30 batches of readings. Step 1's harness and
+  the existing tests are the safeguard; steps 2 and 3 must not change a
+  trace.
+- The fitted timers may not generalise. That is the test of the design:
+  if a single inventory timer can't explain both rearming and switching,
+  the structure needs revising, not another constant.
+- Graph events may not mark the end of an attack cleanly for every race
+  (creatures' graphs differ from humanoids'). Step 4 keeps a fallback
+  timeout per graph, recorded as an ambiguity.
+- Performance: scoring every fighter's options each frame is wasted work;
+  the timers and events are also what keeps it cheap. Measure with the
+  existing `ai.loaded.*` timing spans.
+- Saves change shape at steps 5, 8 and 9.
+
+## Open questions
+
+- How SE's inventory scores items, and how often it re-checks (step 0, 5).
+- What `fCombatItemRestoreTimer`, `fCombatAbsoluteMaxRangeMult` and
+  `fCombatCurrentWeaponAbsoluteMaxRangeMult` do (step 0, 5, 7).
+- Whether "Group Offensive Mult" and "Avoid Threat Chance" belong to the
+  group or to each fighter (step 9; the latter is already an open ROADMAP
+  item).
+- Why autotest23's disarmed NPC hadn't drawn its dagger after 4 s when
+  autotest30's drew one at 2.8 s; autotest23's opponent was held. Step 0's
+  rearming-again probe should include a held opponent.

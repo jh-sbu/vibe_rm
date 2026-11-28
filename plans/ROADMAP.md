@@ -2100,7 +2100,9 @@ readings are applied (see Done; autotest23 and autotest24's on
     Disease Resist 100, `GetDisease` on NPCs, healing against melee. Left
     open:
     - A disarmed fighter with nothing else picks its weapon up from the
-      floor (SE: 11 to 27 s after); ours fights on unarmed.
+      floor (SE: 11 to 27 s after); ours fights on unarmed. Planned in
+      `plans/combat-ai.md` (step 7), which also replaces the 2.8 s
+      `REARM_DELAY` stopgap with a general re-equip check (step 5).
     - A caught disease's drain: 25 seven times, 0 four, about 9 twice,
       0.17 once (autotest29, 30). What decides it.
     - The Vigilant: a potion drunk at once with no magicka; a heal cast in
@@ -2338,6 +2340,18 @@ readings are applied (see Done; autotest23 and autotest24's on
        riding package, none finding a horse, at 0.014 ms a search, so
        retrying only on change isn't worth its bookkeeping. The placed
        horses' list costs 35 ms once, on the first search.
+   - **Combat AI restructure: `plans/combat-ai.md`** (drafted 2026-11-28).
+     Fighters score their options and act through their graphs: a
+     blackboard and actions in place of `combat_step`'s cascade, durations
+     from graph events, a combat inventory (weapons, spells, staffs,
+     potions, scrolls, weapons on the floor) re-checked on a timer, magic
+     casters per kind of effect, target selection and combat groups. It
+     replaces spawn-only loadouts, the `REARM_DELAY` stopgap and the spell
+     pick in `update_combat_spells`. Step 0 builds an SE batch for re-equip
+     timing, switching, potions, floor pickups, retargeting and shared
+     knowledge. Disarmed NPCs picking a weapon back up, blocked on evidence
+     until now (UESP gives none), was seen in autotest30 (11 to 27 s after,
+     with nothing carried) and is the plan's step 7.
    - Blocked, waiting on evidence (details in `plans/ai-depth.md`, "Left
      out: blocked"):
      - The Guard procedure (75 tree uses: GuardPost,
@@ -2353,10 +2367,6 @@ readings are applied (see Done; autotest23 and autotest24's on
        threat is or how actors avoid it.
      - Actors that can't reach their target backing away: no public
        description; it needs an SE observation.
-     - Disarmed NPCs picking a weapon back up: UESP *Skyrim:Disarm*
-       (revision 3246655)'s "Taking an enemy's weapon if you have lost yours"
-       is a possible use for the player, not NPC behaviour. No public source
-       says NPCs do it; it needs an SE observation.
      - Cleaning up created actors: autotest22 saw none removed on `Clear` /
        `Stop` / `CompleteQuest`; when the game removes them is unknown.
      - Package target kind 5 ("interrupt data" here; xEdit: "Unknown 5", no

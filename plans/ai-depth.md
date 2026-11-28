@@ -839,7 +839,9 @@ These are recorded in ROADMAP item 4 with the same reasons.
   lost yours to this shout", lists a possible use for the player, not NPC
   behaviour. No public page says NPCs pick weapons up; *Skyrim:Stalleo's
   Bodyguard* only has her fall back on a carried dagger, which is done. It
-  needs an SE observation (shout-disarm an NPC with no spare weapon).
+  needed an SE observation: autotest30 (2026-11-27) saw disarmed NPCs with
+  nothing carried pick their sword up 11 to 27 s after. Unblocked; planned
+  in `plans/combat-ai.md` step 7.
 - **NPCs stealing and pickpocketing** (Acquire's AllowStealing /
   AllowPickpocketing): the only vanilla package that sets them,
   `MQ101RalofGetDoorKey`, takes a key from a corpse, which is not theft (UESP
