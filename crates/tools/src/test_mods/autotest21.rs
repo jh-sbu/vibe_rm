@@ -251,6 +251,15 @@ const PEN_MARKERS: u32 = 0xA32; // nine
 const PEN_BOOTH: u32 = 0xA3B;
 const PEN_STATICS: u32 = 0xA40; // pens::STATICS
 const PEN_NAVMESHES: u32 = 0xA80; // nine
+// Added for autotest31: archers with and without a sword, a fighter with
+// healing potions, and fighters of a timid and a keen combat style.
+const ARCHER_BLADE: u32 = 0xA89;
+const ARCHER_ONLY: u32 = 0xA8A;
+const POTION_FIGHTER: u32 = 0xA8B;
+const STYLE_TIMID: u32 = 0xA8C;
+const STYLE_KEEN: u32 = 0xA8D;
+const SWING_TIMID: u32 = 0xA8E;
+const SWING_KEEN: u32 = 0xA8F;
 const PEN_IDS: pens::Ids = pens::Ids {
     cell: PENS_CELL,
     markers: PEN_MARKERS,
@@ -259,7 +268,7 @@ const PEN_IDS: pens::Ids = pens::Ids {
     navmeshes: PEN_NAVMESHES,
 };
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xA89;
+const NEXT_OBJECT: u32 = 0xA90;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -773,6 +782,9 @@ const VANILLA: &[(&str, &str, &str)] = &[
     ("BoneBreak", "Spell", "DiseaseBoneBreakFever"),
     // Added for autotest29.
     ("BoneBreakEffect", "MagicEffect", "DisDamageStamina"),
+    // Added for autotest31.
+    ("HuntingBow", "Weapon", "HuntingBow"),
+    ("IronArrow", "Ammo", "IronArrow"),
 ];
 
 /// The pens' markers, given to the script only with [`Batch::pens`].
@@ -922,6 +934,11 @@ const OWN: &[(&str, &str, u32)] = &[
     ("OurFury", "Spell", FURY_SPELL),
     ("Level15FighterBase", "ActorBase", LEVEL15_FIGHTER),
     ("HoldGuardBase", "ActorBase", HOLD_GUARD),
+    ("ArcherBladeBase", "ActorBase", ARCHER_BLADE),
+    ("ArcherOnlyBase", "ActorBase", ARCHER_ONLY),
+    ("PotionFighterBase", "ActorBase", POTION_FIGHTER),
+    ("SwingTimidBase", "ActorBase", SWING_TIMID),
+    ("SwingKeenBase", "ActorBase", SWING_KEEN),
 ];
 
 /// The tests, in running order: every `String Function TestName()` of the
@@ -1275,6 +1292,24 @@ fn logged_copy(
             _ => {}
         },
     )
+}
+
+/// A dueling combat style with the given Offensive Mult, Defensive Mult
+/// 0.5 and every other field at the default UESP's *Mod File Format/CSTY*
+/// gives (https://en.uesp.net/w/index.php?oldid=3089071).
+fn combat_style(object_id: u32, edid: &str, offensive: f32) -> RecordBuilder {
+    let floats = |v: &[f32]| -> Vec<u8> { v.iter().flat_map(|f| f.to_le_bytes()).collect() };
+    RecordBuilder::new(b"CSTY", own(object_id))
+        .zstring(b"EDID", edid)
+        .field(
+            b"CSGD",
+            &floats(&[offensive, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.2]),
+        )
+        .field(b"CSME", &floats(&[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1]))
+        .field(b"CSCR", &floats(&[0.2, 0.2, 0.2, 0.2]))
+        .field(b"CSLR", &floats(&[0.2]))
+        .field(b"CSFL", &floats(&[0.5, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.75]))
+        .u32(b"DATA", 1)
 }
 
 fn form_list(object_id: u32, edid: &str, forms: &[FormId]) -> RecordBuilder {
@@ -2025,6 +2060,61 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             ..npc(HOLD_GUARD, "VrmAt21HoldGuard")
         }
         .record(),
+        // For autotest31: archers of the vanilla missile style, one also
+        // carrying a sword; a fighter with three healing potions; fighters of
+        // our timid and keen styles.
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![
+                (v.id("HuntingBow")?, 1),
+                (v.id("IronArrow")?, 60),
+                (sword, 1),
+            ],
+            combat_style: Some(v.id("csHumanMissile")?),
+            ..npc(ARCHER_BLADE, "VrmAt21ArcherBlade")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(v.id("HuntingBow")?, 1), (v.id("IronArrow")?, 60)],
+            combat_style: Some(v.id("csHumanMissile")?),
+            ..npc(ARCHER_ONLY, "VrmAt21ArcherOnly")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1), (v.id("RestoreHealth01")?, 3)],
+            ..npc(POTION_FIGHTER, "VrmAt21PotionFighter")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            combat_style: Some(own(STYLE_TIMID)),
+            ..npc(SWING_TIMID, "VrmAt21SwingTimid")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            combat_style: Some(own(STYLE_KEEN)),
+            ..npc(SWING_KEEN, "VrmAt21SwingKeen")
+        }
+        .record(),
+    ];
+    let styles = vec![
+        combat_style(STYLE_TIMID, "VrmAt21StyleTimid", 0.25),
+        combat_style(STYLE_KEEN, "VrmAt21StyleKeen", 1.0),
     ];
 
     // Objects with a logger.
@@ -2487,6 +2577,7 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
         Node::top(b"OTFT", outfits),
         Node::top(b"GLOB", globals),
         Node::top(b"QUST", quests),
+        Node::top(b"CSTY", styles),
     ];
     // The navmesh info map goes before the cells, as Survival Mode's does.
     if !navi.is_empty() {

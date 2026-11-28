@@ -2113,6 +2113,13 @@ readings are applied (see Done; autotest23 and autotest24's on
     - Ours: a frenzied NPC alone in a pen found an actor in another pen
       within 2 s (SE: stayed out of combat). Our detection through the
       pens' walls, perhaps.
+  - `test-mod autotest31` (`plans/combat-ai.md` step 0, built 2026-11-28;
+    run instructions in `crates/tools/src/test_mods/autotest31.rs`), in
+    the pens: rearming after a fight resumes or against a held opponent,
+    an archer switching between bow and sword, healing potions by health
+    and spacing, weapons on the floor, retargeting, an ally's fight seen
+    through a wall or in the open, and swing timing by Offensive Mult.
+    Waiting for the user's run.
   - Built and waiting for the user's run: `saveload`
     (`plans/saves-remaining.md` step 9; run instructions in
     `crates/tools/src/test_mods/saveload.rs`). Its dry run in our engine
@@ -2347,9 +2354,9 @@ readings are applied (see Done; autotest23 and autotest24's on
      potions, scrolls, weapons on the floor) re-checked on a timer, magic
      casters per kind of effect, target selection and combat groups. It
      replaces spawn-only loadouts, the `REARM_DELAY` stopgap and the spell
-     pick in `update_combat_spells`. Step 0 builds an SE batch for re-equip
-     timing, switching, potions, floor pickups, retargeting and shared
-     knowledge. Disarmed NPCs picking a weapon back up, blocked on evidence
+     pick in `update_combat_spells`. Step 0 is done
+     (`research/combat-ai.md`; the SE batch `test-mod autotest31` waits
+     for a run); step 1 (a fight harness) is next. Disarmed NPCs picking a weapon back up, blocked on evidence
      until now (UESP gives none), was seen in autotest30 (11 to 27 s after,
      with nothing carried) and is the plan's step 7.
    - Blocked, waiting on evidence (details in `plans/ai-depth.md`, "Left

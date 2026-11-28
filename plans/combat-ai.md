@@ -1,6 +1,8 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: drafted** (2026-11-28). Nothing implemented yet.
+**Status: step 0 done** (2026-11-28): `research/combat-ai.md` written and
+`test-mod autotest31` built, waiting for the user's SE run. Steps 1 on
+not started.
 
 Today's combat AI chooses what to do through a fixed list of checks, run
 every frame, with timers tuned by hand. It has no step where a fighter weighs
