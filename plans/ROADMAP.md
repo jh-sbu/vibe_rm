@@ -2127,7 +2127,9 @@ readings are applied (see Done; autotest23 and autotest24's on
     - A lost target replaced within about 1 s by another actor fighting
       it (ours: ends the fight). Step 8.
     - Swing timing was a test fault (`IsAttacking` holds across chained
-      swings): rerun counting blows. Shared knowledge didn't settle.
+      swings): `test-mod autotest32` (built 2026-11-28) reruns it, counting
+      blows and the attacker's attack events. Waiting for the user's run.
+      Shared knowledge didn't settle.
       Whether NPCs use up arrows.
   - Built and waiting for the user's run: `saveload`
     (`plans/saves-remaining.md` step 9; run instructions in

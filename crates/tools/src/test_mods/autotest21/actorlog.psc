@@ -75,6 +75,86 @@ String Function TakeCasts()
     return s
 EndFunction
 
+; Added for autotest32: when chosen things happen, each kept as a count, the
+; gaps between one and the next (mean, least, most, the first six) and the
+; first's time, from MarkTimes. 0: blows taken (OnHit, not by a spell); 1:
+; of those, power attacks; 2-5: the animation events weaponSwing,
+; preHitFrame, HitFrame and attackStop, once WatchSwings registers them.
+Bool TimesOn = false
+Float TimesFrom = 0.0
+Int[] TimeCount
+Float[] TimeFirst
+Float[] TimeLast
+Float[] GapSum
+Float[] GapMin
+Float[] GapMax
+String[] GapList
+
+Function MarkTimes()
+    TimeCount = new Int[6]
+    TimeFirst = new Float[6]
+    TimeLast = new Float[6]
+    GapSum = new Float[6]
+    GapMin = new Float[6]
+    GapMax = new Float[6]
+    GapList = new String[6]
+    Int k = 0
+    While k < 6
+        GapMin[k] = 1000.0
+        GapList[k] = ""
+        k += 1
+    EndWhile
+    TimesFrom = Utility.GetCurrentRealTime()
+    TimesOn = true
+EndFunction
+
+Function WatchSwings()
+    RegisterForAnimationEvent(self, "weaponSwing")
+    RegisterForAnimationEvent(self, "preHitFrame")
+    RegisterForAnimationEvent(self, "HitFrame")
+    RegisterForAnimationEvent(self, "attackStop")
+EndFunction
+
+Function Stamp(Int k)
+    If !TimesOn
+        return
+    EndIf
+    Float t = Utility.GetCurrentRealTime() - TimesFrom
+    If TimeCount[k] == 0
+        TimeFirst[k] = t
+    Else
+        Float gap = t - TimeLast[k]
+        GapSum[k] = GapSum[k] + gap
+        If gap < GapMin[k]
+            GapMin[k] = gap
+        EndIf
+        If gap > GapMax[k]
+            GapMax[k] = gap
+        EndIf
+        If TimeCount[k] <= 6
+            GapList[k] = GapList[k] + " " + (Math.Floor(gap * 100.0) / 100.0)
+        EndIf
+    EndIf
+    TimeLast[k] = t
+    TimeCount[k] = TimeCount[k] + 1
+EndFunction
+
+; Thing k as "n" or "n, first at t, gaps mean m, least to most; first: ...".
+String Function Times(Int k)
+    If !TimesOn
+        return "-"
+    EndIf
+    Int n = TimeCount[k]
+    String s = "" + n
+    If n > 0
+        s += " from " + (Math.Floor(TimeFirst[k] * 100.0) / 100.0)
+    EndIf
+    If n > 1
+        s += ", gaps " + (Math.Floor(GapSum[k] / (n - 1) * 100.0) / 100.0) + " (" + (Math.Floor(GapMin[k] * 100.0) / 100.0) + " to " + (Math.Floor(GapMax[k] * 100.0) / 100.0) + "):" + GapList[k]
+    EndIf
+    return s
+EndFunction
+
 String Function Counts()
     return Blows + " blows, " + SpellHits + " spell hits (last #" + LastSpellSource + "); first at blow: HasSpell " + SpellBlow + ", HasMagicEffect " + EffectBlow + ", max stamina down " + StaminaBlow
 EndFunction
@@ -107,6 +187,10 @@ Event OnHit(ObjectReference akAggressor, Form akSource, Projectile akProjectile,
         LastSpellSource = sp.GetFormID()
     Else
         Blows += 1
+        Stamp(0)
+        If abPowerAttack
+            Stamp(1)
+        EndIf
     EndIf
     CheckWatch()
 EndEvent
@@ -172,6 +256,15 @@ EndEvent
 
 Event OnAnimationEvent(ObjectReference akSource, String asEventName)
     Add(asEventName)
+    If asEventName == "weaponSwing"
+        Stamp(2)
+    ElseIf asEventName == "preHitFrame"
+        Stamp(3)
+    ElseIf asEventName == "HitFrame"
+        Stamp(4)
+    ElseIf asEventName == "attackStop"
+        Stamp(5)
+    EndIf
 EndEvent
 
 Event OnLoad()

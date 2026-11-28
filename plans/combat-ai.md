@@ -198,8 +198,8 @@ each sub-step is one commit.
 - Remove `SWING_TIME`. Fit the remaining cooldown again to step 0's swing
   timing and the existing readings, and update the notes. autotest31's
   swing timing was a fault (`IsAttacking` holds across chained swings):
-  rerun it first, counting the blows the target takes and the attacker's
-  attack events.
+  `test-mod autotest32` reruns it, counting the blows the target takes and
+  the attacker's attack events; fit to it before removing `SWING_TIME`.
 
 ### 5. `CombatInventory`
 

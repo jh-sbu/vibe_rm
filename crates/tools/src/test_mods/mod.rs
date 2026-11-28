@@ -54,6 +54,7 @@ mod autotest29;
 mod autotest3;
 mod autotest30;
 mod autotest31;
+mod autotest32;
 mod autotest4;
 mod autotest5;
 mod autotest6;
@@ -112,6 +113,7 @@ pub const NAMES: &[&str] = &[
     "autotest29",
     "autotest30",
     "autotest31",
+    "autotest32",
     "explosions",
     "dualcast",
     "crafting1",
@@ -181,6 +183,7 @@ pub fn build(name: &str, lo: &LoadOrder) -> Result<TestMod> {
         "autotest29" => autotest29::build(lo),
         "autotest30" => autotest30::build(lo),
         "autotest31" => autotest31::build(lo),
+        "autotest32" => autotest32::build(lo),
         "explosions" => explosions::build(lo),
         "dualcast" => dualcast::build(lo),
         "loadscreens" => Ok(TestMod {
