@@ -1,8 +1,9 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: step 0 done** (2026-11-28): `research/combat-ai.md` written and
-`test-mod autotest31` built, waiting for the user's SE run. Steps 1 on
-not started.
+**Status: step 0 done** (2026-11-28): `research/combat-ai.md`, and
+`test-mod autotest31` run in SE (`research/autotest31.md`). Its swing
+timing was a test fault and needs a rerun before step 4. Steps 1 on not
+started.
 
 Today's combat AI chooses what to do through a fixed list of checks, run
 every frame, with timers tuned by hand. It has no step where a fighter weighs
@@ -195,7 +196,10 @@ each sub-step is one commit.
   state's exit and the events around `HitFrame`. Record the choice in
   `known_ambiguities/combat-movement.md`.
 - Remove `SWING_TIME`. Fit the remaining cooldown again to step 0's swing
-  timing and the existing readings, and update the notes.
+  timing and the existing readings, and update the notes. autotest31's
+  swing timing was a fault (`IsAttacking` holds across chained swings):
+  rerun it first, counting the blows the target takes and the attacker's
+  attack events.
 
 ### 5. `CombatInventory`
 
@@ -211,7 +215,13 @@ each sub-step is one commit.
   `weapon_reach` and `hands` follow from what the inventory has put in hand.
   `equip_weapons` stays for the loadout at spawn only.
 - Fit the timer to autotest30's rearm (2.75 to 2.79 s) and step 0's
-  rearming-again and bow-and-blade readings together. If one timer can't fit
+  rearming-again and bow-and-blade readings together. autotest31:
+  2.73 to 2.87 s after a disarm mid-fight, with the opponent held or not;
+  within 0.5 s (the draw included) when a fight starts with nothing in
+  hand; an archer takes its sword when the opponent is within about 130
+  to 165, and its bow again 1 to 2 s after the opponent is far. The six
+  mid-fight readings fall within 0.14 s of one another, which points to
+  a check triggered by the loss rather than a periodic one. If one timer can't fit
   them all, record that in `known_ambiguities/disarm.md` and stop to revise
   this step rather than adding a constant per case.
 - Saves: the inventory's timer (optional `FGHT` field).
@@ -239,7 +249,13 @@ each sub-step is one commit.
   distance; a `PickUp` action that walks there over the navmesh and takes
   it (reusing the acquire code in `src/ai/acquire_flee.rs` where it fits).
 - Fit to autotest30's pickup (11 to 27 s with no weapon carried) and step
-  0's floor-weapon readings. The Vigilant's potion with no magicka
+  0's floor-weapon readings. autotest31: the nearer of a sword and a
+  dagger (100 against 500 off), whichever it was, 4.6 to 6.8 s into the
+  fight; no pickup with a dagger in hand and a sword 300 off. Potions:
+  none at 0.30 and above in 40 s, the first at about 0.15 to 0.17, a
+  second 2.7 to 3.2 s after (`fCombatItemRestoreTimer` 3) while below
+  about 0.25; none out of combat. `iAICombatRestoreHealthPercentage` (60)
+  isn't the line. The Vigilant's potion with no magicka
   (`npc-healing.md`) should follow.
 
 ### 8. Target selection
@@ -252,7 +268,10 @@ each sub-step is one commit.
   finds" (`known_ambiguities/magic.md`) should come out of the scoring;
   commanded actors and followers keep their own rules
   (`combat-assistance.md`, `followers.md`).
-- Fit to step 0's retargeting readings.
+- Fit to step 0's retargeting readings. autotest31: ten hits from
+  another enemy 500 off didn't make a fighter switch in 30 s; with its
+  target gone, it took the other enemy, one only by being in combat with
+  it, within about 1 s.
 
 ### 9. `CombatGroup`
 
@@ -262,7 +281,9 @@ each sub-step is one commit.
 - Moves `fight_to_join` and the search out of the single fighter.
 - Saves: groups as a new optional section, rebuilt from the members' fights
   if missing.
-- Fit to step 0's shared-knowledge readings and keep `combat-fleeing.md`
+- Fit to step 0's shared-knowledge readings (autotest31: in the open no
+  sooner; with an ally fighting, straight to combat rather than searching
+  first; through a wall, one of two searched after 20.6 s) and keep `combat-fleeing.md`
   and `combat-assistance.md` agreeing.
 
 ### 10. Aim and combat areas
@@ -312,5 +333,9 @@ Steps 0 to 5 settle the disarm question; 6 and 7 the Vigilant's.
   group or to each fighter (step 9; the latter is already an open ROADMAP
   item).
 - Why autotest23's disarmed NPC hadn't drawn its dagger after 4 s when
-  autotest30's drew one at 2.8 s; autotest23's opponent was held. Step 0's
-  rearming-again probe should include a held opponent.
+  autotest30's drew one at 2.8 s. It isn't the held opponent: autotest31's
+  held ones drew at 2.73 to 2.87 s.
+- Whether NPCs use up arrows (autotest31's archers' counts never dropped)
+  and whether they shot at all.
+- How the first potion's line relates to the Vigilant's heals (below about
+  0.18, stopping near 0.25): one rule for Restore, spell or potion?

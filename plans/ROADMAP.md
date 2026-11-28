@@ -2113,13 +2113,22 @@ readings are applied (see Done; autotest23 and autotest24's on
     - Ours: a frenzied NPC alone in a pen found an actor in another pen
       within 2 s (SE: stayed out of combat). Our detection through the
       pens' walls, perhaps.
-  - `test-mod autotest31` (`plans/combat-ai.md` step 0, built 2026-11-28;
-    run instructions in `crates/tools/src/test_mods/autotest31.rs`), in
-    the pens: rearming after a fight resumes or against a held opponent,
-    an archer switching between bow and sword, healing potions by health
-    and spacing, weapons on the floor, retargeting, an ally's fight seen
-    through a wall or in the open, and swing timing by Offensive Mult.
-    Waiting for the user's run.
+  - `test-mod autotest31`: run 2026-11-28 (`research/autotest31.md`), in the
+    pens, for `plans/combat-ai.md` (step 0). Agreed already: rearming 2.8 s
+    after a disarm mid-fight (a held opponent too), nothing drawn or drunk
+    out of combat, no switch of target when hit by another enemy. Left
+    open, each in the plan's step that replaces it:
+    - Rearming within 0.5 s when a fight starts again (ours: never);
+      archers switching to a carried sword within about 140 and back to
+      the bow (ours: never). Step 5.
+    - Picking up the nearer weapon on the floor, 4.6 to 6.8 s into the
+      fight; healing potions at about 0.15 to 0.17, a second about 3 s
+      after while below 0.25 (ours: neither). Step 7.
+    - A lost target replaced within about 1 s by another actor fighting
+      it (ours: ends the fight). Step 8.
+    - Swing timing was a test fault (`IsAttacking` holds across chained
+      swings): rerun counting blows. Shared knowledge didn't settle.
+      Whether NPCs use up arrows.
   - Built and waiting for the user's run: `saveload`
     (`plans/saves-remaining.md` step 9; run instructions in
     `crates/tools/src/test_mods/saveload.rs`). Its dry run in our engine
@@ -2355,8 +2364,8 @@ readings are applied (see Done; autotest23 and autotest24's on
      casters per kind of effect, target selection and combat groups. It
      replaces spawn-only loadouts, the `REARM_DELAY` stopgap and the spell
      pick in `update_combat_spells`. Step 0 is done
-     (`research/combat-ai.md`; the SE batch `test-mod autotest31` waits
-     for a run); step 1 (a fight harness) is next. Disarmed NPCs picking a weapon back up, blocked on evidence
+     (`research/combat-ai.md`, `research/autotest31.md`); step 1 (a fight
+     harness) is next. Disarmed NPCs picking a weapon back up, blocked on evidence
      until now (UESP gives none), was seen in autotest30 (11 to 27 s after,
      with nothing carried) and is the plan's step 7.
    - Blocked, waiting on evidence (details in `plans/ai-depth.md`, "Left

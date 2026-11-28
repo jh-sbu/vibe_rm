@@ -54,8 +54,18 @@ fighting a held target:
   done. `REARM_DELAY` is a stopgap: a constant fitted to this one reading,
   because our combat AI has no step where a fighter reconsiders its
   equipment. `plans/combat-ai.md` replaces it with a general re-equip
-  check (step 5) and adds floor pickups (step 7). Why autotest23's NPC
-  hadn't drawn its dagger after 4 s is open (its opponent was held).
+  check (step 5) and adds floor pickups (step 7). autotest31
+  (`research/autotest31.md`, RearmAgain and FloorWeapons) found more:
+  - Against an opponent held throughout, as in autotest23, the dagger was
+    drawn 2.73 to 2.87 s after the disarm, so the hold makes no difference.
+    Why autotest23's NPC hadn't drawn after 4 s is still open.
+  - Disarmed, out of combat for 5 s, then fighting again: the dagger was
+    in hand 0.42 to 0.56 s after the fight started. Ours drops the pending
+    rearm when the fight ends and doesn't wield anything when it starts
+    again: it differs (`plans/combat-ai.md` step 5).
+  - With nothing carried and weapons on the floor from the start, the
+    nearer one was taken 4.6 to 6.8 s into the fight; with a dagger in
+    hand, a sword 300 off was left alone.
 - The shout's own spell (`VoiceDisarm1`) cast by script from 150 units did
   nothing at all.
 
