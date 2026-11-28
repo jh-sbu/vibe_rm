@@ -16,6 +16,8 @@ use crate::world::inventory::{LEFT, RIGHT, item_droppable, weapon_bound};
 
 /// Seconds after a disarm before a fighter wields a weapon it still carries:
 /// Skyrim SE (autotest30) drew a carried dagger 2.75 to 2.79 s after.
+/// A stopgap fitted to that one reading: `plans/combat-ai.md` (step 5)
+/// replaces it, and `update_rearming`, with a general re-equip check.
 pub(crate) const REARM_DELAY: f32 = 2.8;
 
 impl Engine {
@@ -23,7 +25,7 @@ impl Engine {
     /// once [`REARM_DELAY`] has passed (in combat: autotest30's, its opponent
     /// gone, stayed unarmed). With none, it fights on with nothing (picking
     /// its weapon up from the floor, as the game's did in 11 to 27 s, is
-    /// open: `plans/ROADMAP.md`).
+    /// `plans/combat-ai.md` step 7). A stopgap: see [`REARM_DELAY`].
     pub(crate) fn update_rearming(&mut self, dt: f32) {
         let due: Vec<FormId> = self
             .cells

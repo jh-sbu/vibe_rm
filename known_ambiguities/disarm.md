@@ -44,14 +44,18 @@ fighting a held target:
   cast it at level 15 fighters mid-swing, which kept their swords at
   magnitude 12 (0 of 3) and lost them at 30 (3 of 3). Ours agrees.
 - A disarmed level 1 NPC carrying a dagger fought on with nothing in hand
-  for at least 4 s (autotest24). autotest30 (`research/autotest30.md`,
+  for at least 4 s (autotest23). autotest30 (`research/autotest30.md`,
   DisarmDagger) timed it: fighting on, it drew a carried dagger 2.75 to
   2.79 s after the disarm; with none, it picked its sword up from the
   floor 11 to 27 s after; its opponent taken away (out of combat), it did
   neither in 60 s. Ours wields the best weapon it still carries
   `REARM_DELAY` (2.8 s) after, only while still fighting
   (`Engine::update_rearming`); picking a weapon up from the floor isn't
-  done (`plans/ROADMAP.md`).
+  done. `REARM_DELAY` is a stopgap: a constant fitted to this one reading,
+  because our combat AI has no step where a fighter reconsiders its
+  equipment. `plans/combat-ai.md` replaces it with a general re-equip
+  check (step 5) and adds floor pickups (step 7). Why autotest23's NPC
+  hadn't drawn its dagger after 4 s is open (its opponent was held).
 - The shout's own spell (`VoiceDisarm1`) cast by script from 150 units did
   nothing at all.
 
@@ -71,6 +75,8 @@ fighting a held target:
   `player_swing`). Only NPCs were read in SE.
 - **The player with no body graph** (console-only runs) never counts as having
   a weapon drawn, so is not disarmed.
-- **What follows.** A disarmed NPC fights with what it still carries (its
-  other weapons or its fists).
+- **What follows.** A disarmed NPC still fighting wields the best weapon it
+  still carries after `REARM_DELAY` (2.8 s), else fights with its fists. The
+  delay is a stopgap fitted to autotest30 alone, until `plans/combat-ai.md`
+  step 5 makes it follow from a general re-equip check.
 - No hit reaction (the target is not staggered) and no sound or art.
