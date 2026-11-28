@@ -197,9 +197,19 @@ each sub-step is one commit.
   `known_ambiguities/combat-movement.md`.
 - Remove `SWING_TIME`. Fit the remaining cooldown again to step 0's swing
   timing and the existing readings, and update the notes. autotest31's
-  swing timing was a fault (`IsAttacking` holds across chained swings):
-  `test-mod autotest32` reruns it, counting the blows the target takes and
-  the attacker's attack events; fit to it before removing `SWING_TIME`.
+  swing timing was a fault (`IsAttacking` holds across chained swings);
+  autotest32 (`research/autotest32.md`) reran it. Fit to it:
+  - A swing is 1.06 to 1.11 s start to start (an iron sword, a level 1
+    swordsman); `HitFrame` comes once a swing, `attackStop` only when the
+    attacker leaves the attack state (after a chain, or a swing with a
+    pause after it). So a chained swing ends at the attack's length, not
+    on `attackStop`.
+  - Pauses: none at Offensive Mult 1 (81 blows back to back); a mean of
+    0.25 to 0.9 s at 0.25 and with no style, many gaps with none. Ours
+    pauses `U(0.3, 1.4)` after every swing.
+  - Power attacks: 0 of 81 blows at 1, 4 of 135 at 0.25 and with no style;
+    ours chooses one with chance `offensive × 0.6` (60% at 1). Refit
+    `POWER_ATTACK_CHANCE` too (it moves in step 3a).
 
 ### 5. `CombatInventory`
 

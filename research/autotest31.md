@@ -153,7 +153,7 @@ these numbers can't be set against `SWING_TIME` (1.1 s) and the cooldowns.
 *Inference*: the keen style attacks more continuously (the flag barely
 drops), which is the expected direction. A rerun should count the blows
 the target takes (`OnHit` on its logger) and the attacker's attack
-animation events.
+animation events: autotest32 did (`research/autotest32.md`).
 
 ## Compared with ours (2026-11-28)
 
