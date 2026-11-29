@@ -15,7 +15,9 @@ reading that unloaded actors don't walk (plan step 9 applied it).
 - **Far in a loaded interior, actors don't fight** (`test-mod pens25` run
   2, `research/pens25.md`). In one interior cell, swordsmen 9,960 from the
   player, placed and 3D loaded, landed no blow and raised no
-  `weaponSwing` in 20 to 40 s. Out to 7,903 they fought as near ones did.
+  `weaponSwing` in 20 to 40 s. Out to 7,903 they fought as near ones did
+  (pens3d, `research/pens3d.md`: out to 6,062 too, above and below the
+  player as well as level with them).
   Ours steps every actor in a loaded cell fully at any distance
   (`Processing::Full`); not changed yet (`plans/ROADMAP.md`).
 - Actors new to a save are already on their package's line, 30 to 50 short

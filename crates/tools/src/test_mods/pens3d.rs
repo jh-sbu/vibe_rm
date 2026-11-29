@@ -43,6 +43,9 @@
 //! followed by a save. After a crash, load the newest save, open the
 //! console at once and `set VrmPn3DSkipTest to <n>` to step past test n
 //! (see the module doc of `test_mods`). Read with `vrm-tool test-results`.
+//!
+//! Run in Skyrim SE on 2026-11-29: every pen worked and none heard another
+//! (`research/pens3d.md`).
 
 use anyhow::Result;
 use esp::LoadOrder;
