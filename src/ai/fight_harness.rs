@@ -8,8 +8,11 @@
 //! a frame through the queries the condition functions and natives use.
 //!
 //! The trace reads none of `ai::combat`'s internals. The seed is fixed
-//! (or given, [`Fight::seeded`]) and the frame steady, so a run repeats
-//! exactly. The scenario snapshots below report what moved; they gate
+//! (or given, [`Fight::seeded`]), the frame steady, and model loads
+//! settled before each frame ([`Fight::run`]). The scenarios below repeat
+//! exactly, but a run doesn't always: two runs of one seeded setup in one
+//! process have picked different attacks at the same moment
+//! (`plans/ROADMAP.md`). The scenario snapshots below report what moved; they gate
 //! nothing unless `VRM_STRICT=1` (a change meant to change nothing). What
 //! gates the combat AI's steps is the conformance suite (`ai::conformance`),
 //! which compares readings over many seeds with Skyrim SE's
@@ -292,10 +295,31 @@ impl Fight {
     pub(crate) fn run(&mut self, secs: f32) {
         let frames = (secs * FPS).round() as usize;
         for _ in 0..frames {
+            self.settle_loads();
             self.e.update(Default::default(), 1.0 / FPS, 20.0);
             self.t += 1.0 / FPS;
             self.take_events();
             self.poll();
+        }
+    }
+
+    /// Finishes the models loading in the background and dresses every
+    /// actor whose models are in, before a frame. The engine does both as
+    /// time allows (`Engine::dress_waiting_actors`, a wall-clock budget),
+    /// and dressing sets how an actor fights (its weapon's reach, a bow), so
+    /// without this a fight's course would follow the machine's load, not
+    /// only its frames.
+    fn settle_loads(&mut self) {
+        self.e.models.finish(&mut self.e.renderer, &self.e.vfs);
+        for _ in 0..8 {
+            let waiting = self.e.undressed.len();
+            if waiting == 0 {
+                break;
+            }
+            self.e.dress_waiting_actors();
+            if self.e.undressed.len() == waiting {
+                break;
+            }
         }
     }
 

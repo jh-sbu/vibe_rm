@@ -2422,13 +2422,25 @@ readings are applied (see Done; autotest23 and autotest24's on
      spells don't follow the potions' rule: they start at 0.22 or 0.16
      and stop at 0.20 to 0.51, and only casters with a magic style cast.
      Ours doesn't stagger on a disarm or read `bEquipOK`.
+   - Open, found by the conformance suite (2026-11-29): a fight doesn't
+     repeat exactly. Two runs of one seeded setup in one process (a keen
+     swordsman of the setup plugin against a restrained NPC) agreed to
+     10.9 s, then one landed a blow with its sword and the other with a
+     left-hand unarmed attack. The attack pool follows the cached `hands`,
+     which equipping and dressing set. Two sources found so far:
+     - Models load in the background and actors are dressed under a
+       wall-clock budget (`Engine::dress_waiting_actors`). The harness now
+       settles both before each frame.
+     - Something else, not found: the scenario snapshots repeat; seeded
+       runs can drift.
+     The suite's tolerances allow for it meanwhile.
    - Combat AI step 1b: the conformance suite (`src/ai/conformance.rs`,
-     2026-11-29), 30 checks: 9 agree today, 21 fail until steps 3a, 3c,
+     2026-11-29), 32 checks: 10 agree today, 22 fail until steps 3a, 3c,
      3d, 5, 6a, 7 and 8 (the list in `plans/combat-ai.md`). New
      differences it found: ours turns on whoever hits it, and an
      unharmed Average flees a level 20 fighter once hurt. Still to add:
-     assistance and friendly fire, shared knowledge, sprinting, and the
-     other readings the plan's ground rules name. The long swing gaps came
+     shared knowledge, sprinting, and the other readings the plan's
+     ground rules name. The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.

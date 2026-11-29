@@ -40,6 +40,9 @@ struct Fighter {
     aggression: u8,
     confidence: u8,
     level: u16,
+    /// Our factions it is a member of (rank 0), by name.
+    factions: &'static [&'static str],
+    assistance: u8,
 }
 
 /// A level 1 swordsman of `style`, brave, aggressive.
@@ -51,6 +54,43 @@ const fn swordsman(name: &'static str, style: Option<&'static str>) -> Fighter {
         aggression: 1,
         confidence: 3,
         level: 1,
+        factions: &[],
+        assistance: 0,
+    }
+}
+
+/// autotest4's factions (`combat-assistance.md`): name, and its reactions
+/// to the others (1 enemy, 2 ally, 3 friend).
+const FACTIONS: &[(&str, &[(&str, u32)])] = &[
+    ("Victims", &[("Enemies", 1), ("Allies", 2), ("Friends", 3)]),
+    ("Enemies", &[("Victims", 1)]),
+    ("Allies", &[("Victims", 2)]),
+    ("Friends", &[("Victims", 3)]),
+    ("Group", &[("Group", 3)]),
+];
+
+/// Our faction's editor id.
+pub(crate) fn faction(name: &str) -> String {
+    format!("VrmFightFaction{name}")
+}
+
+/// autotest4's level 10 NPC of `faction`, aggression and confidence as
+/// given, assistance `assistance`, unarmed.
+const fn member(
+    name: &'static str,
+    factions: &'static [&'static str],
+    (aggression, confidence): (u8, u8),
+    assistance: u8,
+) -> Fighter {
+    Fighter {
+        name,
+        items: &[],
+        style: None,
+        aggression,
+        confidence,
+        level: 10,
+        factions,
+        assistance,
     }
 }
 
@@ -116,6 +156,14 @@ const FIGHTERS: &[Fighter] = &[
         level: 15,
         ..swordsman("Level15Swordsman", None)
     },
+    // autotest4's assistance and friendly-hit NPCs.
+    member("Victim", &["Victims"], (0, 2), 0),
+    member("Enemy", &["Enemies"], (1, 3), 0),
+    member("HelperAllyAllies", &["Allies"], (0, 3), 1),
+    member("HelperAllyNobody", &["Allies"], (0, 3), 0),
+    member("HelperFriendAllies", &["Friends"], (0, 3), 1),
+    member("HelperFriendFriends", &["Friends"], (0, 3), 2),
+    member("GroupMember", &["Group"], (0, 2), 0),
 ];
 
 /// A fighter's editor id.
@@ -190,6 +238,25 @@ fn build(lo: &LoadOrder) -> Vec<u8> {
         })
         .expect("the commoner's race");
     let citizen = id("Citizen");
+    let mut faction_ids = std::collections::HashMap::new();
+    for &(name, _) in FACTIONS {
+        faction_ids.insert(name, own(take()));
+    }
+    let factions: Vec<RecordBuilder> = FACTIONS
+        .iter()
+        .map(|&(name, reactions)| {
+            let mut rec = RecordBuilder::new(b"FACT", faction_ids[name])
+                .zstring(b"EDID", &faction(name))
+                .zstring(b"FULL", &faction(name));
+            for &(other, reaction) in reactions {
+                let mut xnam = faction_ids[other].0.to_le_bytes().to_vec();
+                xnam.extend_from_slice(&0i32.to_le_bytes());
+                xnam.extend_from_slice(&reaction.to_le_bytes());
+                rec = rec.field(b"XNAM", &xnam);
+            }
+            rec.u32(b"DATA", 0).field(b"CRVA", &[0; 20])
+        })
+        .collect();
     let mut npcs = Vec::new();
     for f in FIGHTERS {
         let style = f
@@ -202,8 +269,12 @@ fn build(lo: &LoadOrder) -> Vec<u8> {
             commoner,
             race,
             citizen,
-            (f.aggression, f.confidence),
+            (f.aggression, f.confidence, f.assistance),
             f.level,
+            &f.factions
+                .iter()
+                .map(|n| faction_ids[n])
+                .collect::<Vec<_>>(),
             &items,
             style,
         ));
@@ -236,6 +307,7 @@ fn build(lo: &LoadOrder) -> Vec<u8> {
         "the fight harness's setups",
         next,
         &[
+            Node::top(b"FACT", factions),
             Node::top(b"MGEF", effects),
             Node::top(b"SPEL", spells),
             Node::top(b"NPC_", npcs),
@@ -295,8 +367,8 @@ fn spell(form: FormId, edid: &str, effect: FormId, magnitude: f32) -> RecordBuil
 }
 
 /// An NPC as the autotest builder writes one (`autotest21.rs`'s
-/// `Npc::record`): traits from `template`, assistance 0, every skill 15,
-/// 50 health, magicka and stamina.
+/// `Npc::record`): traits from `template`, every skill 15, 50 health,
+/// magicka and stamina.
 #[allow(clippy::too_many_arguments)]
 fn npc_record(
     form: FormId,
@@ -304,8 +376,9 @@ fn npc_record(
     template: FormId,
     race: FormId,
     class: FormId,
-    (aggression, confidence): (u8, u8),
+    (aggression, confidence, assistance): (u8, u8, u8),
     level: u16,
+    factions: &[FormId],
     items: &[(FormId, u32)],
     style: Option<FormId>,
 ) -> RecordBuilder {
@@ -322,7 +395,7 @@ fn npc_record(
     acbs.extend_from_slice(&0i16.to_le_bytes()); // health offset
     acbs.extend_from_slice(&0u16.to_le_bytes()); // bleedout override
     let mut aidt = [0u8; 20];
-    aidt[..6].copy_from_slice(&[aggression, confidence, 50, 3, 0, 0]);
+    aidt[..6].copy_from_slice(&[aggression, confidence, 50, 3, 0, assistance]);
     let mut dnam = vec![15u8; 18];
     dnam.extend_from_slice(&[0; 18]);
     for _ in 0..3 {
@@ -336,9 +409,13 @@ fn npc_record(
     let mut rec = RecordBuilder::new(b"NPC_", form)
         .zstring(b"EDID", edid)
         .field(b"OBND", &bounds)
-        .field(b"ACBS", &acbs)
-        .form(b"TPLT", template)
-        .form(b"RNAM", race);
+        .field(b"ACBS", &acbs);
+    for f in factions {
+        let mut snam = f.0.to_le_bytes().to_vec();
+        snam.extend_from_slice(&[0, 0, 0, 0]);
+        rec = rec.field(b"SNAM", &snam);
+    }
+    rec = rec.form(b"TPLT", template).form(b"RNAM", race);
     if !items.is_empty() {
         rec = rec.u32(b"COCT", items.len() as u32);
         for (item, count) in items {

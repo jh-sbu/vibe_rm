@@ -7,8 +7,8 @@ autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest33.md`): no rearm delay, only the disarm's hold; the
 chance to chain a swing tracks Offensive Mult; potions start at the
 bleedout line. Step 1b under way (2026-11-29:
-`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 30 checks
-in 12 tests, 9 agreeing today, 21 marked failing with the step meant to
+`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 32 checks
+in 13 tests, 10 agreeing today, 22 marked failing with the step meant to
 fix each. autotest34 (run) found what the disarm holds with: a
 magnitude-1 stagger. The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
@@ -250,7 +250,8 @@ one more case:
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
-  cap; NPCs' arrows landing and not used up. Failing, by step:
+  cap; NPCs' arrows landing and not used up; helpers joining as their
+  relation and assistance say (autotest4's four at 500). Failing, by step:
   - 5 (9): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
@@ -261,11 +262,10 @@ one more case:
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.
   - 7 (2): no potions at bleedout, no floor pickup.
-  - 8 (2): switching to whoever hits it, no new target when the old is
-    gone.
+  - 8 (3): switching to whoever hits it, no new target when the old is
+    gone, turning on a friend of its own faction at the first hit.
 
-  Still to add: assistance and friendly fire (`combat-assistance.md`:
-  they need faction records in the setup plugin), shared knowledge
+  Still to add: shared knowledge
   (autotest31, which settled little), sprinting (`combat-movement.md`),
   and the other readings the ground rules name (`combat-conditions.md`,
   `power-bash.md`, `staffs.md`, `shouts.md`, `followers.md`,

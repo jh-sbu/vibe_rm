@@ -11,6 +11,10 @@
 //! What steps change is free otherwise: the order of decisions, random
 //! draws and frame-exact timing.
 //!
+//! Runs don't repeat exactly (`plans/ROADMAP.md`): the same seed can pick
+//! a different attack from one run to the next. So each check's tolerance
+//! is meant to hold through that noise, as well as through the SE sample's.
+//!
 //! Run: `cargo test --bin vibe_rm conformance -- --include-ignored
 //! --nocapture` (needs Skyrim SE's data and a headless GPU adapter, like
 //! the other installed-asset tests). Each check prints its reading.
@@ -271,11 +275,13 @@ fn swinging() {
             ),
         ),
         (
-            // SE: 19 of 689 blows (2 to 4%) at 0.25 to 1, not rising with it.
-            "power attacks 0.5 to 8% of blows, Offensive 0.25 to 1",
+            // SE: 19 of 689 blows (2.8%) at 0.25 to 1, not rising with it;
+            // 0.5 to 6% leaves room for this sample's ~160 blows. Ours,
+            // 7 to 10% from run to run.
+            "power attacks 0.5 to 6% of blows, Offensive 0.25 to 1",
             Expect::Fails("step 3a"),
             agrees(
-                (0.005..=0.08).contains(&power),
+                (0.005..=0.06).contains(&power),
                 format!("{} of {} ({:.1}%)", all_power.0, all_power.1, 100.0 * power),
             ),
         ),
@@ -967,4 +973,96 @@ fn arrows() {
             format!("arrows landed, used: {r:?}"),
         ),
     )]);
+}
+
+/// Assistance (`known_ambiguities/combat-assistance.md`: autotest4): an
+/// Enemy sets on a Victim; a helper of autotest4's placed 500 off; whether
+/// it is fighting the Enemy 8 s later. The warehouse holds no 2500 or 5000
+/// (SE: joined from 2500, not from 5000).
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn assisting() {
+    let run = |seed, helper: &str| {
+        let mut f = Fight::seeded(&[], seed);
+        let v = f.spawn("Victim", &npc("Victim"), 0.0, -150.0);
+        let e = f.spawn("Enemy", &npc("Enemy"), 0.0, 150.0);
+        let h = f.spawn("Helper", &npc(helper), 500.0, -150.0);
+        for x in [v, e, h] {
+            f.force_value(x, "Health", 3000.0);
+            f.call(
+                x,
+                "actor",
+                "restoreactorvalue",
+                &[Value::String("Health".into()), Value::Float(3000.0)],
+            );
+        }
+        f.run(1.0);
+        f.fight(e, v, false);
+        f.run(8.0);
+        f.e.combat_target(h) == Some(e)
+    };
+    let cases = [
+        // (helper, SE: joined)
+        ("HelperAllyAllies", true),
+        ("HelperAllyNobody", false),
+        ("HelperFriendAllies", false),
+        ("HelperFriendFriends", true),
+    ];
+    let r: Vec<(&str, bool, Vec<bool>)> = cases
+        .iter()
+        .map(|&(h, want)| (h, want, SEEDS[..2].iter().map(|&s| run(s, h)).collect()))
+        .collect();
+    // A Group member (friendly to its own faction) struck by another's
+    // Firebolt, 2 s apart, 8 times: SE never turned on it (autotest4, 5).
+    let hits = |seed| {
+        let mut f = Fight::seeded(&[], seed);
+        let a = f.spawn("A", &npc("GroupMember"), 0.0, -250.0);
+        let b = f.spawn("B", &npc("GroupMember"), 0.0, 200.0);
+        for x in [a, b] {
+            f.force_value(x, "Health", 3000.0);
+            f.call(
+                x,
+                "actor",
+                "restoreactorvalue",
+                &[Value::String("Health".into()), Value::Float(3000.0)],
+            );
+        }
+        f.run(1.0);
+        let firebolt = f.form("Firebolt");
+        let (av, bv) = (f.e.object_value(a), f.e.object_value(b));
+        let mut turned = None;
+        for k in 0..8 {
+            f.call(firebolt, "spell", "cast", &[av.clone(), bv.clone()]);
+            f.run(2.0);
+            if turned.is_none() && f.e.combat_target(b) == Some(a) {
+                turned = Some(k + 1);
+            }
+        }
+        let landed = f.of("B").iter().filter(|l| l.contains("hit by A")).count();
+        (turned, landed)
+    };
+    let friendly: Vec<(Option<usize>, usize)> = SEEDS[..2].iter().map(|&s| hits(s)).collect();
+    verdict(&[
+        (
+            // SE, 8 s on from 500 off: an ally helping allies joined and a
+            // friend helping friends; an ally helping nobody and a friend
+            // helping only allies didn't.
+            "helpers 500 off join as their relation and assistance say",
+            Expect::Passes,
+            agrees(
+                r.iter().all(|(_, want, got)| got.iter().all(|g| g == want)),
+                format!("{r:?}"),
+            ),
+        ),
+        (
+            // SE: never turned on the caster in 8 casts. Ours: every hit
+            // starts a fight (`combat-assistance.md`, Friendly hits).
+            "a member struck by its own faction's fire bolts doesn't turn on the caster",
+            Expect::Fails("step 8"),
+            agrees(
+                friendly.iter().all(|&(t, n)| t.is_none() && n > 0),
+                format!("turned at cast, hits landed: {friendly:?}"),
+            ),
+        ),
+    ]);
 }
