@@ -19,6 +19,7 @@
 //! --nocapture` (needs Skyrim SE's data and a headless GPU adapter, like
 //! the other installed-asset tests). Each check prints its reading.
 
+use super::combat::CombatState;
 use super::fight_harness::Fight;
 use super::fight_setup::npc;
 use super::*;
@@ -1108,4 +1109,106 @@ fn closing_in() {
             format!("closed after, sprinted: {r:?}"),
         ),
     )]);
+}
+
+/// Y's combat states in order, with the time each began, and when it first
+/// targeted E: read every 0.25 s, as autotest31 read them.
+#[derive(Debug)]
+struct Stances {
+    states: Vec<(CombatState, f32)>,
+    targets_e: Option<f32>,
+}
+
+/// Shared knowledge (`research/autotest31.md`, SharedKnowledge round 2):
+/// Red fighters X and Y and a Green fighter E (Red takes Green as an
+/// enemy; Y's assistance 0, so it never comes to an ally's aid). With
+/// `ally`, X fights E 150 off and Y stands about 460 from E; without, Y
+/// and E are alone, about 850 apart. As in SE, the readings start once X
+/// is set on E, 1 s after the spawn. Round 1 (Y walled off) isn't
+/// mirrored: pens25 found the 3 × 3 pens let a fight be heard through
+/// their walls (`research/pens25.md`), so it shows the leak, not sharing.
+/// SE's two cases differ in distance as well as in the ally, so they don't
+/// say which made the difference: autotest35 is to tell them apart.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn shared_knowledge() {
+    let run = |seed, ally: bool| {
+        let mut f = Fight::seeded(&[], seed);
+        let red = npc("RedFighter");
+        let green = npc("GreenFighter");
+        let (x, e) = if ally {
+            let x = f.spawn("X", &red, 0.0, -100.0);
+            (Some(x), f.spawn("E", &green, 0.0, 50.0))
+        } else {
+            (None, f.spawn("E", &green, 300.0, 300.0))
+        };
+        let y = f.spawn("Y", &red, -300.0, -300.0);
+        for a in x.into_iter().chain([e, y]) {
+            tough(&mut f, a);
+        }
+        f.run(1.0);
+        if let Some(x) = x {
+            f.fight(x, e, true);
+        }
+        let mut s = Stances {
+            states: Vec::new(),
+            targets_e: None,
+        };
+        let t0 = f.t;
+        while f.t - t0 < 25.0 {
+            let t = f.t - t0;
+            let state = f.e.combat_state(y);
+            if s.states.last().is_none_or(|&(last, _)| last != state) {
+                s.states.push((state, t));
+            }
+            if s.targets_e.is_none() && f.e.combat_target(y) == Some(e) {
+                s.targets_e = Some(t);
+            }
+            f.run(0.25);
+        }
+        s
+    };
+    let with: Vec<Stances> = SEEDS.iter().map(|&s| run(s, true)).collect();
+    let alone: Vec<Stances> = SEEDS.iter().map(|&s| run(s, false)).collect();
+    // The states after None, in order.
+    let seq = |s: &Stances| -> Vec<CombatState> {
+        s.states
+            .iter()
+            .map(|&(c, _)| c)
+            .filter(|&c| c != CombatState::None)
+            .collect()
+    };
+    verdict(&[
+        (
+            // SE (pens 0-2): fighting E at the first read, never searching
+            // first. Tolerance: the first read was within 0.25 s of the
+            // fight's start; ours is allowed 0.5 s.
+            "with an ally fighting E, Y goes straight to fighting E, no search first",
+            Expect::Passes,
+            agrees(
+                with.iter().all(|s| {
+                    seq(s).first() == Some(&CombatState::Fighting)
+                        && s.targets_e.is_some_and(|t| t <= 0.5)
+                }),
+                format!("{with:?}"),
+            ),
+        ),
+        (
+            // SE (pens 6-8): searching at the first read, then fighting.
+            // Three pens, their timing unrecorded, so only the order and
+            // that it fights E within the 25 s are checked. Ours goes
+            // straight to fighting, 0.27 s in (2026-11-29).
+            "alone with E, Y searches first, then fights E, within 25 s",
+            Expect::Fails("step 9"),
+            agrees(
+                alone.iter().all(|s| {
+                    let q = seq(s);
+                    q.first() == Some(&CombatState::Searching)
+                        && q.contains(&CombatState::Fighting)
+                        && s.targets_e.is_some()
+                }),
+                format!("{alone:?}"),
+            ),
+        ),
+    ]);
 }

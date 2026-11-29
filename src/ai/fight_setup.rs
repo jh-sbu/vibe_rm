@@ -59,14 +59,19 @@ const fn swordsman(name: &'static str, style: Option<&'static str>) -> Fighter {
     }
 }
 
-/// autotest4's factions (`combat-assistance.md`): name, and its reactions
-/// to the others (1 enemy, 2 ally, 3 friend).
+/// Our factions (autotest4's, `combat-assistance.md`, and autotest21's Red
+/// and Green): name, and its reactions to the others (1 enemy, 2 ally, 3
+/// friend).
 const FACTIONS: &[(&str, &[(&str, u32)])] = &[
     ("Victims", &[("Enemies", 1), ("Allies", 2), ("Friends", 3)]),
     ("Enemies", &[("Victims", 1)]),
     ("Allies", &[("Victims", 2)]),
     ("Friends", &[("Victims", 3)]),
     ("Group", &[("Group", 3)]),
+    // autotest21's `RedFaction` and `GreenFaction` (autotest31's
+    // SharedKnowledge): Red takes Green as an enemy; Green has no regard.
+    ("Red", &[("Green", 1)]),
+    ("Green", &[]),
 ];
 
 /// Our faction's editor id.
@@ -164,6 +169,16 @@ const FIGHTERS: &[Fighter] = &[
     member("HelperFriendAllies", &["Friends"], (0, 3), 1),
     member("HelperFriendFriends", &["Friends"], (0, 3), 2),
     member("GroupMember", &["Group"], (0, 2), 0),
+    // autotest21's `RedFighterBase` and `GreenFighterBase` (autotest31's
+    // SharedKnowledge): level 10, a sword, aggressive, brave, assistance 0.
+    Fighter {
+        items: &[("IronSword", 1)],
+        ..member("RedFighter", &["Red"], (1, 3), 0)
+    },
+    Fighter {
+        items: &[("IronSword", 1)],
+        ..member("GreenFighter", &["Green"], (1, 3), 0)
+    },
 ];
 
 /// A fighter's editor id.

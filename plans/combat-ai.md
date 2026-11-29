@@ -246,12 +246,14 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today (9): rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (10): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
   cap; NPCs' arrows landing and not used up; helpers joining as their
-  relation and assistance say (autotest4's four at 500). Failing, by step:
+  relation and assistance say (autotest4's four at 500); a Red with an
+  ally fighting its Green enemy fighting at once, no search first
+  (autotest31's SharedKnowledge round 2). Failing, by step:
   - 5 (9): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
@@ -266,9 +268,16 @@ one more case:
   - 7 (2): no potions at bleedout, no floor pickup.
   - 8 (3): switching to whoever hits it, no new target when the old is
     gone, turning on a friend of its own faction at the first hit.
+  - 9 (1): a Red alone with a Green 850 off fighting at once, where SE's
+    searched first.
 
-  Still to add: shared knowledge (autotest31, which settled little), and
-  the other readings the ground rules name (`combat-conditions.md`,
+  The shared-knowledge check mirrors round 2 only: round 1's walled-off
+  searcher (20.6 s) was the 3 × 3 pens' leak (`research/pens25.md`), and
+  round 2's two cases differ in distance (about 460 and 850) as well as
+  in the ally, so they don't show sharing. `test-mod autotest35` is to
+  tell distance, sight, noise and sharing apart.
+
+  Still to add: the other readings the ground rules name (`combat-conditions.md`,
   `power-bash.md`, `staffs.md`, `shouts.md`, `followers.md`,
   `critical-hits.md`).
 
@@ -434,10 +443,11 @@ one more case:
 - Moves `fight_to_join` and the search out of the single fighter.
 - Saves: groups as a new optional section, rebuilt from the members' fights
   if missing.
-- Check against step 0's shared-knowledge readings (autotest31: in the open no
+- Check against the shared-knowledge readings (autotest31: in the open no
   sooner; with an ally fighting, straight to combat rather than searching
-  first; through a wall, one of two searched after 20.6 s) and keep `combat-fleeing.md`
-  and `combat-assistance.md` agreeing.
+  first; its walled-off searcher was the pens' leak, not sharing; and
+  autotest35's, once run) and keep `combat-fleeing.md` and
+  `combat-assistance.md` agreeing.
 
 ### 10. Aim and combat areas
 
