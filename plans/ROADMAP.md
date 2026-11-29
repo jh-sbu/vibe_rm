@@ -2373,13 +2373,16 @@ readings are applied (see Done; autotest23 and autotest24's on
      (`research/combat-ai.md`, `research/autotest31.md`); step 1 too
      (`src/ai/fight_harness.rs`, traces in `src/ai/fight_traces/`); step
      2 (the blackboard) is next.
-   - Found by the fight harness: a fighter whose attack the graph refuses
-     while it is still drawing is marked sheathed (`src/ai/mod.rs`, the
-     refused attack), the readiness pass draws it again, and the draw
-     restarts. It loops every 10 frames: in the harness's duel A lost about
-     2 s at the start and 4 s later on, and the archer scenario's swordsman
-     several seconds. Pinned as it is in the traces; fixing it changes
-     them on purpose. Disarmed NPCs picking a weapon back up, blocked on evidence
+   - Found by the fight harness, fixed 2026-11-28: an attack the graph
+     refused while the draw's end still played marked the fighter
+     sheathed, and drawing again restarted the draw, every 10 frames. Now
+     only a fighter whose weapon never came out is drawn again.
+   - Found by the fight harness, open: a bandit with a sword in its right
+     hand and nothing in its left picks the race's left-hand
+     hand-to-hand attacks (`AttackStartH2HLeft`,
+     `attackPowerStartForwardH2HLeftHand`) and lands blows as unarmed.
+     Which attacks a one-handed fighter's empty left hand should allow
+     needs checking against the race's attack data and the graphs. Disarmed NPCs picking a weapon back up, blocked on evidence
      until now (UESP gives none), was seen in autotest30 (11 to 27 s after,
      with nothing carried) and is the plan's step 7.
    - Blocked, waiting on evidence (details in `plans/ai-depth.md`, "Left

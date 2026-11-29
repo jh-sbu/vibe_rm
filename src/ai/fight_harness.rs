@@ -379,6 +379,15 @@ impl Fight {
             .join("src/ai/fight_traces")
             .join(format!("{name}.trace"));
         let now = self.snapshot();
+        let at_player: Vec<_> = self
+            .trace
+            .iter()
+            .filter(|l| l.ends_with("targets player") || l.ends_with("at player"))
+            .collect();
+        assert!(
+            at_player.is_empty(),
+            "{name}: the player is meant to stay out of the fight (`Fight::new`'s factions): {at_player:?}"
+        );
         if std::env::var_os("VRM_BLESS").is_some() {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, &now).unwrap();
@@ -477,11 +486,12 @@ mod scenarios {
     }
 
     /// The Vigilant (no health regeneration) hurt to 0.2 against a bandit:
-    /// she heals herself (`known_ambiguities/npc-healing.md`).
+    /// she heals herself (`known_ambiguities/npc-healing.md`). The player is
+    /// of her faction too, or a bandit to her.
     #[test]
     #[ignore = "requires installed Skyrim SE assets and a headless GPU"]
     fn vigilant_heals_at_a_fifth() {
-        let mut f = Fight::new(&["BanditFaction"]);
+        let mut f = Fight::new(&["BanditFaction", "VigilantOfStendarrFaction"]);
         let v = f.spawn("Vigilant", "EncVigilantOfStendarr01NordF", 0.0, -150.0);
         let b = f.spawn("B", "EncBandit01Melee1HNordM", 0.0, 150.0);
         f.run(1.0);

@@ -4426,10 +4426,13 @@ impl Engine {
                                     a.spend_stamina(cost);
                                 }
                                 if !took && ev != "attackStop" {
-                                    // Its graph isn't readied (a stagger cut the draw
-                                    // short, say): draw again. A bow still finishing
-                                    // its release is out: just try again shortly.
-                                    if !bow || !a.weapon_out {
+                                    // Its weapon never came out (a stagger cut the draw
+                                    // short, say): draw again. One that is out but not
+                                    // ready yet (the draw's end still playing, a bow
+                                    // finishing its release, a stagger) is tried again
+                                    // shortly: drawing again would restart the draw, and
+                                    // the next attack be refused in turn.
+                                    if !a.weapon_out {
                                         a.drawn = false;
                                     }
                                     if let Some(c) = a.exec.combat.as_mut() {

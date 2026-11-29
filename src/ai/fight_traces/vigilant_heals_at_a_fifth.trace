@@ -18,65 +18,20 @@
   5.00 B swing off
   5.73 B swing on
   5.80 Vigilant hit+bash by B with IronSword
-  6.23 Vigilant drawn off
-  6.27 Vigilant drawn on
-  6.57 Vigilant drawn off
-  6.60 Vigilant drawn on
   6.63 B swing off
-  6.90 Vigilant drawn off
-  6.93 Vigilant drawn on
-  7.23 Vigilant drawn off
-  7.27 Vigilant drawn on
-  7.57 Vigilant drawn off
-  7.60 Vigilant drawn on
-  7.90 Vigilant drawn off
-  7.93 Vigilant drawn on
+  7.90 Vigilant swing on
   7.97 B swing on
-  8.23 Vigilant drawn off
-  8.27 Vigilant drawn on
   8.33 Vigilant hit by B with Unarmed
-  8.57 Vigilant swing on
-  9.00 B hit by Vigilant with Unarmed
+  8.57 B hit+power by Vigilant with IronMace
+  9.00 Vigilant swing off
   9.07 B swing off
-  9.50 B swing on
-  9.67 Vigilant swing off
-  9.87 Vigilant hit by B with IronSword
- 10.57 Vigilant swing on
- 10.60 B swing off
- 11.00 B hit by Vigilant with Unarmed
- 11.67 Vigilant swing off
- 11.83 B swing on
- 12.20 Vigilant hit by B with IronSword
- 12.57 Vigilant drawn off
- 12.60 Vigilant drawn on
- 12.90 Vigilant swing on
- 12.93 B swing off
- 13.33 B hit by Vigilant with IronMace
- 13.83 B swing on
- 14.00 Vigilant swing off
- 14.20 Vigilant hit by B with Unarmed
- 14.93 B swing off
- 15.20 Vigilant casts HealingLeftHand
- 15.67 B swing on
- 15.70 Vigilant guard on
- 16.03 Vigilant hit+blocked by B with Unarmed
- 16.67 Vigilant guard off
- 16.70 Vigilant swing on
- 16.77 B swing off
- 17.13 B hit by Vigilant with IronMace
- 17.80 Vigilant swing off
- 17.87 B swing on
- 18.23 Vigilant hit by B with Unarmed
- 18.77 Vigilant swing on
- 18.97 B swing off
- 19.20 B hit+power by Vigilant with Unarmed
- 19.20 B dying
- 19.20 B dies
- 19.20 Vigilant combat state 0 at none
- 19.20 B combat state 0 at none
- 19.20 Vigilant swing off
- 19.20 Vigilant drawn off
- 19.20 Vigilant targets none
- 19.20 B targets none
-end Vigilant health 0.296
+  9.10 B hit+power by Vigilant with IronMace
+  9.10 B dying
+  9.10 B dies
+  9.10 Vigilant combat state 0 at none
+  9.10 B combat state 0 at none
+  9.10 Vigilant drawn off
+  9.10 Vigilant targets none
+  9.10 B targets none
+end Vigilant health 0.289
 end B health 0.000
