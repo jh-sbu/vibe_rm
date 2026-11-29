@@ -12,6 +12,12 @@ reading that unloaded actors don't walk (plan step 9 applied it).
 - Skyrim keeps four process levels: High, MiddleHigh, MiddleLow and Low
   (CommonLibSSE `PROCESS_TYPE`). Only the data layout is public: no rules,
   distances or update rates.
+- **Far in a loaded interior, actors don't fight** (`test-mod pens25` run
+  2, `research/pens25.md`). In one interior cell, swordsmen 9,960 from the
+  player, placed and 3D loaded, landed no blow and raised no
+  `weaponSwing` in 20 to 40 s. Out to 7,903 they fought as near ones did.
+  Ours steps every actor in a loaded cell fully at any distance
+  (`Processing::Full`); not changed yet (`plans/ROADMAP.md`).
 - Actors new to a save are already on their package's line, 30 to 50 short
   of its target, within seconds of the save loading (autotest6–9), each
   logging `OnPackageStart` then `OnPackageEnd` (autotest13). That could be a

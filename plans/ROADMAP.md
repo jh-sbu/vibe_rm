@@ -2384,9 +2384,17 @@ readings are applied (see Done; autotest23 and autotest24's on
      gap (up to 2.1 s), all four corners among them, so swing probes need
      controls in the same run. Pens don't isolate fully: idle enemies
      searched for a neighbouring pen's fight 16 to 27 s in (3 × 3 too).
-     Run 2 (built 2026-11-29) spaces the 5 × 5 pens 3500 apart, beyond
-     `fSneakMaxDistance` (2500) from pen to pen, the corners then about
-     9960 from the player: the same tests, waiting for the user's run.
+     Run 2 (2026-11-29), the 5 × 5 pens 3500 apart (beyond
+     `fSneakMaxDistance`, 2500, pen to pen): isolated, no watcher stirred.
+     The four corners (9960 from the player) didn't fight at all; out to
+     7903 every pen did, rearm and swings as before. Use the 21 non-corner
+     pens. The occasional long swing gaps stayed (13 of 21 pens, any
+     distance): the batch's or SE's own, for step 0b's controls to tell.
+   - SE, open: actors about 10,000 from the player in a loaded interior
+     don't fight (pens25 run 2; 7903 off they do). Ours runs every loaded
+     actor fully at any distance. Where the cutoff lies (between 7903 and
+     9960), and what else stops there (moving, packages, events), needs a
+     probe before ours copies it (`known_ambiguities/actor-execution.md`).
    - Found by the fight harness, fixed 2026-11-28: an attack the graph
      refused while the draw's end still played marked the fighter
      sheathed, and drawing again restarted the draw, every 10 frames. Now

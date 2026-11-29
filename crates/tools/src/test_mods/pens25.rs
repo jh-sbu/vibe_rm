@@ -50,7 +50,7 @@
 //!
 //! Run 1 in Skyrim SE on 2026-11-29, 1400 apart: the readings, and what
 //! they mean for batches in the pens, are in `research/pens25.md`. Run 2,
-//! 3500 apart, waits for the user.
+//! 3500 apart, on the same day: isolated; the corners didn't fight.
 
 use anyhow::Result;
 use esp::LoadOrder;

@@ -1,18 +1,19 @@
-# test-mod pens25 in Skyrim SE (run 2026-11-29)
+# test-mod pens25 in Skyrim SE (runs 2026-11-29)
 
 `test-mod pens25` (`crates/tools/src/test_mods/pens25.rs`): a trial of the
 5 × 5 test pens before a larger batch uses them. Readings SE gave steadily
 in the 3 × 3 pens were repeated in all 25 pens, timed by each actor's own
 logger, to compare near pens with far ones (the player in the booth over
 pen 12, the corners 4,109 off against the 3 × 3's farthest 2,300). The
-same throwaway save as autotest31 and 32. All 6 tests reported; nothing
-crashed.
+same throwaway save as autotest31 and 32. Run 1 had the pens 1,400 apart,
+as the 3 × 3; run 2, after run 1's isolation reading, 3,500 apart (see
+"Run 2"). All 6 tests reported each time; nothing crashed.
 
 *Settled*, *Partial* and *Fault* as in `research/autotest23.md`. Pens are
 row-major from the south-west (row 0 the south row), pen 12 in the
 middle.
 
-## Readings
+## Run 1: 1,400 apart
 
 **PensEnter**: in the booth, 1,100 above the middle pen; the pens 1,100
 to 4,110 off. With nothing placed, a frame about 0.033 s, the script's
@@ -91,16 +92,56 @@ fight is heard through the walls (each searcher had moved towards the
 wall, 894 to 1,330 from a Green). It applies to the 3 × 3 pens as much
 as to the 5 × 5.
 
+## Run 2: 3,500 apart
+
+The 5 × 5 pens respaced to 3,500 (`pens::WIDE_SPACING`): `fSneakMaxDistance`
+(2,500 in Skyrim.esm, where an interior's detection fades to nothing) plus
+both pens' navmesh half-widths (440 each) and a margin. The same tests.
+The pens are then 1,100 to 9,960 from the player: 3,668 (the four next to
+the middle), 5,070, 7,085, 7,903, and 9,960 for the four corners.
+
+**Load and placement**: a frame about 0.033 s, the script's `Wait(0.05)`
+0.092 to 0.097 s, idle or with 50 actors fighting; every pen's actors
+placed and 3D loaded, the corners too.
+
+**Isolation**: no watcher left combat state 0 in 30 s, in any of the 12
+pens. *Settled*: 3,500 apart, the pens isolate: run 1's searching came
+from the pens being within `fSneakMaxDistance` of each other.
+
+**The corners**: in all four corner pens (9,960 off) nothing fought. In
+Swing, no blow and no `HitFrame` in 20 s; in Rearm, no `weaponSwing` in
+40 s, so no disarm was cast, and the sword was still in hand at the end.
+They were placed and 3D loaded, like the others. Every other pen fought
+normally, out to 7,903 off. *Settled*: in this interior, actors about
+10,000 from the player don't attack; within about 7,900 they do as near
+ones. Whether they were in combat at all, and what else stops (moving,
+packages, events), wasn't read. *Inference*: a processing distance (the
+process levels in `known_ambiguities/actor-execution.md`) somewhere
+between 7,903 and 9,960.
+
+**Rearm** (the 21 pens that fought; one cast each, all disarmed): the
+dagger 2.718 to 2.874 s after the sword's unequip (cast to unequip 0.10 to
+0.25 s). The pens 7,903 off: 2.735 to 2.874; the middle pen: 2.768.
+*Settled*: as run 1 and the 3 × 3, at any distance that fights.
+
+**Swing** (the 21 pens that fought): 17 to 21 blows each, the rhythm 1.05
+to 1.11 s. 13 of the 21 had a longer gap (1.31 to 2.19 s), at every
+distance (the middle pen: 2.05), the same share as run 1 (13 of 25).
+*Settled*: the longer gaps don't come from distance or from a
+neighbouring pen's noise (none was heard this time). *Partial*: they come
+with this batch's setup, or are SE's own and missing from autotest32's
+three keen pens (78 gaps, none longer) by chance. Step 0b's swing probe
+should tell: with keen controls in the same run, a tail shared by all
+styles is the batch's.
+
 ## What this means for batches
 
-- **The 5 × 5 pens can be used.** Placement, load and the rearm reading
-  are as good as in the 3 × 3, in every pen.
-- **Probes sensitive to an occasional dropped swing** (step 0b's swing
-  pauses, at Offensive Mult 1 especially) should have controls of their
-  own. A known setup (keen, restrained target) in a corner, an edge and
-  the middle pen, in the same run, shows how much of a reading's tail
-  comes from the batch rather than the style. Corners are best left to
-  setups that don't depend on that.
-- **Setups with enemies in neighbouring pens** should be shorter than
-  about 15 s, or not have the actors be each other's factions' enemies,
-  or leave a pen empty between them. That goes for the 3 × 3 as well.
+- **Use the 5 × 5 battery 3,500 apart, without its corners**: 21 pens.
+  Placement, load, the rearm reading and isolation are as good as or
+  better than the 3 × 3's. The corners don't run fights at all.
+- **Probes sensitive to an occasional long gap** (step 0b's swing
+  pauses, at Offensive Mult 1 especially) should have known keen setups
+  as controls in the same run.
+- **The 3 × 3 battery (1,400 apart) doesn't isolate**: setups with
+  enemies in neighbouring pens there should be shorter than about 15 s, or
+  have a pen empty between them.

@@ -176,10 +176,10 @@ each sub-step is one commit.
 
 ### 0b. Probes that tell mechanisms apart
 
-A batch in the 5 × 5 pens (`research/pens25.md`: usable, with controls
-for swing probes and no enemies in neighbouring pens for more than about
-15 s), each probe built to separate candidate rules rather than to time
-one more case:
+A batch in the 5 × 5 pens, 3500 apart, without the corners (21 pens:
+`research/pens25.md`; the corners, about 10,000 from the player, don't
+fight; keen controls in the same run for swing probes), each probe built
+to separate candidate rules rather than to time one more case:
 
 - **Rearming**: the 2.8 s after a disarm may be the disarm's stagger
   (CommonLibSSE-NG declares the effect a `StaggerEffect`) and its recovery
