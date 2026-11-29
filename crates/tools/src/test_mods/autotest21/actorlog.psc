@@ -75,6 +75,12 @@ Function MarkCastsWithHealth()
 EndFunction
 
 Function AddCast(String s)
+    ; Added for autotest34: at most CastLimit kept, if set, the rest counted.
+    If CastLimit > 0 && CastsKept >= CastLimit
+        CastsOver += 1
+        return
+    EndIf
+    CastsKept += 1
     String at = "@" + (Math.Floor((Utility.GetCurrentRealTime() - CastsFrom) * 10.0) / 10.0)
     If CastHealth
         at += "/" + (Math.Floor(GetActorValuePercentage("Health") * 1000.0) / 1000.0)
@@ -85,7 +91,24 @@ EndFunction
 String Function TakeCasts()
     String s = Casts
     Casts = ""
+    ; Added for autotest34.
+    If CastsOver > 0
+        s += "+" + CastsOver + " more "
+    EndIf
+    CastsOver = 0
+    CastsKept = 0
     return s
+EndFunction
+
+; Added for autotest34: AddCast keeps at most n (0: all).
+Int CastLimit = 0
+Int CastsKept = 0
+Int CastsOver = 0
+
+Function LimitCasts(Int n)
+    CastLimit = n
+    CastsKept = 0
+    CastsOver = 0
 EndFunction
 
 ; Added for autotest32: when chosen things happen, each kept as a count, the
@@ -138,6 +161,11 @@ Form DisarmArmedWith
 ; 0: cast Disarming; 1: UnequipItem(ActWeapon); 2: RemoveItem(ActWeapon);
 ; 3: cast Disarming (a stagger), then 0.1 s on RemoveItem(ActWeapon); 4:
 ; at the next HitFrame, 0.5 s on, RemoveItem(ActWeapon) (between swings).
+; Added for autotest34 (with WatchHold's poll): 5: cast Disarming, then
+; RemoveItem(ActWeapon) once a stagger shows; 6: cast Disarming, then
+; RemoveItem(ActWeapon) once the stagger has ended; 7: at the next
+; HitFrame, 0.5 s on, cast Disarming (between swings); 8: set the graph's
+; bNoStagger, then cast Disarming.
 Int ActMode = -1
 Form ActWeapon
 
@@ -161,7 +189,20 @@ Function Act()
     Int mode = ActMode
     ActMode = -1
     DisarmCastAt = SinceMark()
-    If mode == 0 || mode == 3
+    ; Added for autotest34: the poll first, then the action.
+    If mode == 5
+        RemoveWhen = 1
+    ElseIf mode == 6
+        RemoveWhen = 2
+    EndIf
+    If HoldFor > 0.0
+        RegisterForSingleUpdate(0.01)
+    EndIf
+    If mode == 8
+        SetAnimationVariableBool("bNoStagger", true)
+        NoStaggerSet = GetAnimationVariableBool("bNoStagger")
+    EndIf
+    If mode == 0 || mode == 3 || mode >= 5
         Disarming.Cast(DisarmBy, self)
     EndIf
     If mode == 1
@@ -372,6 +413,7 @@ Event OnObjectEquipped(Form akBaseObject, ObjectReference akReference)
         If DisarmCastAt >= 0.0 && DisarmArmedAt < 0.0
             DisarmArmedAt = SinceMark()
             DisarmArmedWith = akBaseObject
+            HoldNote("armed", "#" + akBaseObject.GetFormID())
         EndIf
     EndIf
 EndEvent
@@ -382,6 +424,7 @@ Event OnObjectUnequipped(Form akBaseObject, ObjectReference akReference)
         Stamp(7)
         If DisarmCastAt >= 0.0 && DisarmLostAt < 0.0
             DisarmLostAt = SinceMark()
+            HoldNote("lost", "")
         EndIf
     EndIf
 EndEvent
@@ -398,21 +441,52 @@ Event OnAnimationEvent(ObjectReference akSource, String asEventName)
     Add(asEventName)
     If asEventName == "weaponSwing"
         Stamp(2)
-        If ActMode >= 0 && ActMode <= 3
+        ; Added for autotest34: the first swing after the loss.
+        If HoldOn && DisarmLostAt >= 0.0 && !SwungAfter
+            SwungAfter = true
+            HoldNote("swing", "")
+        EndIf
+        If (ActMode >= 0 && ActMode <= 3) || ActMode == 5 || ActMode == 6 || ActMode == 8
             Act()
         EndIf
     ElseIf asEventName == "preHitFrame"
         Stamp(3)
     ElseIf asEventName == "HitFrame"
         Stamp(4)
+        ; Added for autotest34: the first HitFrame after the loss.
+        If HoldOn && DisarmLostAt >= 0.0 && !HitAfter
+            HitAfter = true
+            HoldNote("hitframe", "")
+        EndIf
         If ActMode == 4
             ActMode = -1
             Utility.Wait(0.5)
             DisarmCastAt = SinceMark()
             RemoveItem(ActWeapon, 1, true)
+        ElseIf ActMode == 7
+            ; Added for autotest34.
+            ActMode = -1
+            Utility.Wait(0.5)
+            ActMode = 7
+            Act()
         EndIf
     ElseIf asEventName == "attackStop"
         Stamp(5)
+    ; Added for autotest34: the stagger's and recoil's events, after the act.
+    ElseIf HoldOn && DisarmCastAt >= 0.0
+        If asEventName == "staggerStop"
+            HoldNote("stop", "")
+            If RemoveWhen == 2
+                TakeNow(4)
+            EndIf
+        ElseIf asEventName == "staggerStart"
+            HoldNote("start", "")
+            If RemoveWhen == 1
+                TakeNow(5)
+            EndIf
+        Else
+            HoldNote(asEventName, "")
+        EndIf
     EndIf
 EndEvent
 
@@ -430,4 +504,262 @@ EndEvent
 
 Event OnLocationChange(Location akOldLoc, Location akNewLoc)
     Add("location")
+EndEvent
+
+; Added for autotest34: what follows the action (ActOnSwing), timed by this
+; actor's own poll and events, after WatchHold(seconds) (before
+; ActOnSwing): its graph's IsStaggering and bEquipOK, read in turn with
+; Utility.Wait(0.02) between, from the action for that long, and the
+; events staggerStart, staggerStop, recoilStart, recoilLargeStart and
+; recoilStop. Kept as a timeline, each entry with its s from the action:
+; "stag+" a stagger seen (with the graph's staggerMagnitude then), "stag-"
+; its end, "ok-" / "ok+" bEquipOK turning false / true (the first four),
+; "take" our RemoveItem (1: once the stagger showed, 2: once it ended, 3:
+; none seen in time, 4: at staggerStop, 5: at staggerStart), "lost" and
+; "armed" the first weapon unequipped and equipped after the action,
+; "swing" and "hitframe" the first weaponSwing and HitFrame after the loss.
+Float HoldFor = 0.0
+Bool HoldOn = false
+String HoldLog = ""
+Int RemoveWhen = 0
+Bool SwungAfter = false
+Bool HitAfter = false
+Bool NoStaggerSet = false
+Int OkNotes = 0
+Int HoldPolls = 0
+Float HoldPollFrom = 0.0
+Float HoldPollTo = 0.0
+Float StagOnAt = -1.0
+Float StagOffAt = -1.0
+
+Function WatchHold(Float seconds)
+    HoldFor = seconds
+    HoldOn = true
+    HoldLog = ""
+    RemoveWhen = 0
+    SwungAfter = false
+    HitAfter = false
+    NoStaggerSet = false
+    OkNotes = 0
+    HoldPolls = 0
+    StagOnAt = -1.0
+    StagOffAt = -1.0
+    RegisterForAnimationEvent(self, "staggerStart")
+    RegisterForAnimationEvent(self, "staggerStop")
+    RegisterForAnimationEvent(self, "recoilStart")
+    RegisterForAnimationEvent(self, "recoilLargeStart")
+    RegisterForAnimationEvent(self, "recoilStop")
+EndFunction
+
+; f to two decimals.
+String Function Dec2(Float f)
+    String r = ""
+    If f < 0.0
+        r = "-"
+        f = -f
+    EndIf
+    Int t = Math.Floor(f * 100.0 + 0.5)
+    Int frac = t % 100
+    r = r + (t / 100) + "."
+    If frac < 10
+        r += "0"
+    EndIf
+    return r + frac
+EndFunction
+
+; f to three decimals.
+String Function Dec3(Float f)
+    Int t = Math.Floor(f * 1000.0 + 0.5)
+    Int frac = t % 1000
+    String r = "" + (t / 1000) + "."
+    If frac < 100
+        r += "0"
+    EndIf
+    If frac < 10
+        r += "0"
+    EndIf
+    return r + frac
+EndFunction
+
+Function HoldNote(String what, String more)
+    HoldLog = HoldLog + what + " " + Dec2(SinceMark() - DisarmCastAt) + more + "; "
+EndFunction
+
+Function TakeNow(Int why)
+    If RemoveWhen == 0
+        return
+    EndIf
+    RemoveWhen = 0
+    HoldNote("take", "(" + why + ")")
+    RemoveItem(ActWeapon, 1, true)
+EndFunction
+
+Function PollHold()
+    Bool was = false
+    Bool wasOk = true
+    HoldPollFrom = SinceMark()
+    Float t = HoldPollFrom
+    While t - DisarmCastAt < HoldFor
+        Bool st = GetAnimationVariableBool("IsStaggering")
+        Bool ok = GetAnimationVariableBool("bEquipOK")
+        t = SinceMark()
+        HoldPolls += 1
+        If st && !was
+            HoldNote("stag+", "(m" + Dec2(GetAnimationVariableFloat("staggerMagnitude")) + ")")
+            If StagOnAt < 0.0
+                StagOnAt = t
+            EndIf
+            If RemoveWhen == 1
+                TakeNow(1)
+            EndIf
+        ElseIf !st && was
+            HoldNote("stag-", "")
+            If StagOffAt < 0.0
+                StagOffAt = t
+            EndIf
+            If RemoveWhen == 2
+                TakeNow(2)
+            EndIf
+        EndIf
+        was = st
+        If ok != wasOk && OkNotes < 4
+            OkNotes += 1
+            If ok
+                HoldNote("ok+", "")
+            Else
+                HoldNote("ok-", "")
+            EndIf
+        EndIf
+        wasOk = ok
+        If RemoveWhen == 1 && t - DisarmCastAt > 1.0
+            TakeNow(3)
+        ElseIf RemoveWhen == 2 && t - DisarmCastAt > 4.0
+            TakeNow(3)
+        EndIf
+        Utility.Wait(0.02)
+    EndWhile
+    HoldPollTo = t
+EndFunction
+
+; The timeline, with the poll's mean period and, after mode 8, whether
+; bNoStagger read back true.
+String Function HoldLine()
+    String s = HoldLog
+    If HoldPolls > 1
+        s += "poll " + Dec3((HoldPollTo - HoldPollFrom) / (HoldPolls - 1))
+    Else
+        s += "polls " + HoldPolls
+    EndIf
+    If NoStaggerSet
+        s += ", bNoStagger read true"
+    EndIf
+    return s
+EndFunction
+
+; The first stagger seen, from the action (-1: none).
+Float Function StaggerOn()
+    If StagOnAt < 0.0
+        return -1.0
+    EndIf
+    return StagOnAt - DisarmCastAt
+EndFunction
+
+Float Function StaggerOff()
+    If StagOffAt < 0.0
+        return -1.0
+    EndIf
+    return StagOffAt - DisarmCastAt
+EndFunction
+
+Form Function DisarmArmedForm()
+    return DisarmArmedWith
+EndFunction
+
+; Added for autotest34: casting watched by this actor's own poll after
+; WatchCasting(seconds): its graph's IsCastingLeft, then IsCastingRight,
+; each turn with Utility.Wait(0.02) between. Each start and stop is kept
+; with its s from MarkCasts and the health fraction then ("L+@t/h" and
+; "L-@t/h", L or R the hand, a start with the hand's equipped spell), the
+; first eight.
+Float CastWatchFor = 0.0
+String CastingLog = ""
+Int CastingNotes = 0
+Int CastingOver = 0
+Int CastPolls = 0
+Float CastPollFrom = 0.0
+Float CastPollTo = 0.0
+
+Function WatchCasting(Float seconds)
+    CastWatchFor = seconds
+    CastingLog = ""
+    CastingNotes = 0
+    CastingOver = 0
+    CastPolls = 0
+    RegisterForSingleUpdate(0.01)
+EndFunction
+
+Function CastingNote(String what)
+    If CastingNotes >= 8
+        CastingOver += 1
+        return
+    EndIf
+    CastingNotes += 1
+    Float now = Utility.GetCurrentRealTime()
+    CastingLog = CastingLog + what + "@" + Dec2(now - CastsFrom) + "/" + Dec3(GetActorValuePercentage("Health")) + " "
+EndFunction
+
+Function PollCasting()
+    Bool wasL = false
+    Bool wasR = false
+    CastPollFrom = Utility.GetCurrentRealTime()
+    Float t = CastPollFrom
+    While t - CastPollFrom < CastWatchFor
+        Bool l = GetAnimationVariableBool("IsCastingLeft")
+        Bool r = GetAnimationVariableBool("IsCastingRight")
+        t = Utility.GetCurrentRealTime()
+        CastPolls += 1
+        If l && !wasL
+            CastingNote("L+" + IdOf(GetEquippedSpell(0)))
+        ElseIf !l && wasL
+            CastingNote("L-")
+        EndIf
+        If r && !wasR
+            CastingNote("R+" + IdOf(GetEquippedSpell(1)))
+        ElseIf !r && wasR
+            CastingNote("R-")
+        EndIf
+        wasL = l
+        wasR = r
+        Utility.Wait(0.02)
+    EndWhile
+    CastPollTo = t
+EndFunction
+
+String Function IdOf(Form f)
+    If f == None
+        return ""
+    EndIf
+    return "#" + f.GetFormID()
+EndFunction
+
+; The casting kept, with the poll's mean period.
+String Function CastingLine()
+    String s = CastingLog
+    If CastingOver > 0
+        s += "+" + CastingOver + " more "
+    EndIf
+    If CastPolls > 1
+        s += "(poll " + Dec3((CastPollTo - CastPollFrom) / (CastPolls - 1)) + ")"
+    Else
+        s += "(polls " + CastPolls + ")"
+    EndIf
+    return s
+EndFunction
+
+Event OnUpdate()
+    If HoldFor > 0.0 && HoldOn && HoldPolls == 0
+        PollHold()
+    ElseIf CastWatchFor > 0.0 && CastPolls == 0
+        PollCasting()
+    EndIf
 EndEvent

@@ -336,8 +336,12 @@ const SWING_OFF75: u32 = 0xC35;
 const HEALER_LOW: u32 = 0xC36;
 const STAGGER_EFFECT: u32 = 0xC37;
 const STAGGER_SPELL: u32 = 0xC38;
+// Added for autotest34: a level 1 healer of the vanilla magic combat style,
+// and a stronger stagger.
+const HEALER_MAGIC: u32 = 0xC40;
+const STAGGER_STRONG_SPELL: u32 = 0xC41;
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xC40;
+const NEXT_OBJECT: u32 = 0xC42;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -1019,6 +1023,9 @@ const OWN: &[(&str, &str, u32)] = &[
     ("SwingOff75Base", "ActorBase", SWING_OFF75),
     ("HealerLowBase", "ActorBase", HEALER_LOW),
     ("OurStagger", "Spell", STAGGER_SPELL),
+    // Added for autotest34.
+    ("HealerMagicBase", "ActorBase", HEALER_MAGIC),
+    ("OurStaggerStrong", "Spell", STAGGER_STRONG_SPELL),
 ];
 
 /// The tests, in running order: every `String Function TestName()` of the
@@ -2253,6 +2260,18 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             ..npc(HEALER_LOW, "VrmAt21HealerLow")
         }
         .record(),
+        // Added for autotest34: HealerLow with the vanilla magic combat style
+        // (HealerLow, with none of its own, never cast in autotest33).
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            spells: vec![v.id("Healing")?],
+            combat_style: Some(v.id("csHumanMagic")?),
+            ..npc(HEALER_MAGIC, "VrmAt21HealerMagic")
+        }
+        .record(),
     ];
     let styles = vec![
         combat_style(STYLE_TIMID, "VrmAt21StyleTimid", 0.25),
@@ -2389,6 +2408,17 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
         0,
         None,
         &[records::Effect::new(own(STAGGER_EFFECT), 0.5, 0)],
+    ));
+    // Added for autotest34: the same stagger at 0.9, still below 1.
+    spells.push(records::spell(
+        STAGGER_STRONG_SPELL,
+        "VrmAt21StaggerStrong",
+        spell::SPELL,
+        spell::FIRE_AND_FORGET,
+        spell::TARGET_ACTOR,
+        0,
+        None,
+        &[records::Effect::new(own(STAGGER_EFFECT), 0.9, 0)],
     ));
     for (id, edid, magnitude) in [
         (DISARM_SPELL, "VrmAt21Disarm", 12.0),
