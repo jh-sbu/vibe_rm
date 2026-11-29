@@ -2377,8 +2377,11 @@ readings are applied (see Done; autotest23 and autotest24's on
      steps; the snapshots only report diffs. Probes that tell candidate
      mechanisms apart (step 0b: rearming against a stagger, swing pauses by
      Offensive Mult, potions against heals) come before the decision layer.
-     A 5 × 5 pens trial (`test-mod pens25`) comes first, to run them
-     faster.
+     A 5 × 5 pens trial (`test-mod pens25`, built 2026-11-29; run
+     instructions in `crates/tools/src/test_mods/pens25.rs`) comes first,
+     to run them faster: steady SE readings (keen swings, rearm times)
+     repeated in all 25 pens, pen isolation, frame time and script lag.
+     Waiting for the user's run.
    - Found by the fight harness, fixed 2026-11-28: an attack the graph
      refused while the draw's end still played marked the fighter
      sheathed, and drawing again restarted the draw, every 10 frames. Now

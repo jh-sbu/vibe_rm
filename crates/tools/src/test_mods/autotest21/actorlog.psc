@@ -79,7 +79,8 @@ EndFunction
 ; gaps between one and the next (mean, least, most, the first six) and the
 ; first's time, from MarkTimes. 0: blows taken (OnHit, not by a spell); 1:
 ; of those, power attacks; 2-5: the animation events weaponSwing,
-; preHitFrame, HitFrame and attackStop, once WatchSwings registers them.
+; preHitFrame, HitFrame and attackStop, once WatchSwings registers them;
+; 6, 7 (test-mod pens25): weapons equipped and unequipped.
 Bool TimesOn = false
 Float TimesFrom = 0.0
 Int[] TimeCount
@@ -91,21 +92,67 @@ Float[] GapMax
 String[] GapList
 
 Function MarkTimes()
-    TimeCount = new Int[6]
-    TimeFirst = new Float[6]
-    TimeLast = new Float[6]
-    GapSum = new Float[6]
-    GapMin = new Float[6]
-    GapMax = new Float[6]
-    GapList = new String[6]
+    TimeCount = new Int[8]
+    TimeFirst = new Float[8]
+    TimeLast = new Float[8]
+    GapSum = new Float[8]
+    GapMin = new Float[8]
+    GapMax = new Float[8]
+    GapList = new String[8]
     Int k = 0
-    While k < 6
+    While k < 8
         GapMin[k] = 1000.0
         GapList[k] = ""
         k += 1
     EndWhile
     TimesFrom = Utility.GetCurrentRealTime()
     TimesOn = true
+EndFunction
+
+; Added for test-mod pens25: at its next weaponSwing (WatchSwings first),
+; Disarming is cast at it by DisarmBy (once), and the times from MarkTimes
+; of the cast, the first weapon unequipped after it, and the first weapon
+; equipped after the cast, with which, are kept (the latter not waiting on
+; the unequip, in case a disarm sends none).
+Spell Disarming
+Actor DisarmBy
+Float DisarmCastAt = -1.0
+Float DisarmLostAt = -1.0
+Float DisarmArmedAt = -1.0
+Form DisarmArmedWith
+
+Function DisarmOnSwing(Spell s, Actor by)
+    Disarming = s
+    DisarmBy = by
+    DisarmCastAt = -1.0
+    DisarmLostAt = -1.0
+    DisarmArmedAt = -1.0
+    DisarmArmedWith = None
+EndFunction
+
+; "cast at c, lost at l, armed at a with #id" (-1: not yet).
+String Function Disarmed()
+    String s = "cast at " + (Math.Floor(DisarmCastAt * 100.0) / 100.0) + ", lost at " + (Math.Floor(DisarmLostAt * 100.0) / 100.0) + ", armed at " + (Math.Floor(DisarmArmedAt * 100.0) / 100.0)
+    If DisarmArmedWith != None
+        s += " with #" + DisarmArmedWith.GetFormID()
+    EndIf
+    return s
+EndFunction
+
+Float Function DisarmCast()
+    return DisarmCastAt
+EndFunction
+
+Float Function DisarmLost()
+    return DisarmLostAt
+EndFunction
+
+Float Function DisarmArmed()
+    return DisarmArmedAt
+EndFunction
+
+Float Function SinceMark()
+    return Utility.GetCurrentRealTime() - TimesFrom
 EndFunction
 
 Function WatchSwings()
@@ -240,10 +287,23 @@ EndEvent
 
 Event OnObjectEquipped(Form akBaseObject, ObjectReference akReference)
     Add("equip")
+    If akBaseObject as Weapon
+        Stamp(6)
+        If DisarmCastAt >= 0.0 && DisarmArmedAt < 0.0
+            DisarmArmedAt = SinceMark()
+            DisarmArmedWith = akBaseObject
+        EndIf
+    EndIf
 EndEvent
 
 Event OnObjectUnequipped(Form akBaseObject, ObjectReference akReference)
     Add("unequip")
+    If akBaseObject as Weapon
+        Stamp(7)
+        If DisarmCastAt >= 0.0 && DisarmLostAt < 0.0
+            DisarmLostAt = SinceMark()
+        EndIf
+    EndIf
 EndEvent
 
 Event OnSit(ObjectReference akFurniture)
@@ -258,6 +318,12 @@ Event OnAnimationEvent(ObjectReference akSource, String asEventName)
     Add(asEventName)
     If asEventName == "weaponSwing"
         Stamp(2)
+        If Disarming != None
+            Spell s = Disarming
+            Disarming = None
+            DisarmCastAt = SinceMark()
+            s.Cast(DisarmBy, self)
+        EndIf
     ElseIf asEventName == "preHitFrame"
         Stamp(3)
     ElseIf asEventName == "HitFrame"
