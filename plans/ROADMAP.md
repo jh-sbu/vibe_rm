@@ -2384,6 +2384,9 @@ readings are applied (see Done; autotest23 and autotest24's on
      gap (up to 2.1 s), all four corners among them, so swing probes need
      controls in the same run. Pens don't isolate fully: idle enemies
      searched for a neighbouring pen's fight 16 to 27 s in (3 × 3 too).
+     Run 2 (built 2026-11-29) spaces the 5 × 5 pens 3500 apart, beyond
+     `fSneakMaxDistance` (2500) from pen to pen, the corners then about
+     9960 from the player: the same tests, waiting for the user's run.
    - Found by the fight harness, fixed 2026-11-28: an attack the graph
      refused while the draw's end still played marked the fighter
      sheathed, and drawing again restarted the draw, every 10 frames. Now

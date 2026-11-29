@@ -108,9 +108,9 @@ pub(super) enum Pens {
     /// Nine (`VrmAt21Pens`): the markers `Pen0` to `Pen8` at their centres
     /// and `PenBooth` in the booth. autotest29 on.
     Three,
-    /// 25 (`VrmAt21Pens25`): the markers in the form list `Pens25`, row-major
-    /// from the south-west, and `Pen25Booth` in the booth. `test-mod pens25`
-    /// on.
+    /// 25 (`VrmAt21Pens25`), [`pens::WIDE_SPACING`] apart: the markers in
+    /// the form list `Pens25`, row-major from the south-west, and
+    /// `Pen25Booth` in the booth. `test-mod pens25` on.
     Five,
 }
 
@@ -274,6 +274,7 @@ const SWING_TIMID: u32 = 0xA8E;
 const SWING_KEEN: u32 = 0xA8F;
 const PEN_IDS: pens::Ids = pens::Ids {
     side: 3,
+    spacing: pens::SPACING,
     cell: PENS_CELL,
     markers: PEN_MARKERS,
     booth: PEN_BOOTH,
@@ -289,6 +290,7 @@ const PEN25_STATICS: u32 = 0xAB0; // PEN25_IDS.statics_count(): 131
 const PEN25_NAVMESHES: u32 = 0xB40; // 25
 const PEN25_IDS: pens::Ids = pens::Ids {
     side: 5,
+    spacing: pens::WIDE_SPACING,
     cell: PENS25_CELL,
     markers: PEN25_MARKERS,
     booth: PEN25_BOOTH,

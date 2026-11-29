@@ -1,12 +1,19 @@
 //! A battery of test pens: an interior cell of ours holding pens in a
-//! square grid ([`Ids::side`]: 3 × 3 for nine, 5 × 5 for 25), [`SPACING`]
-//! apart, and a closed booth for the player above the middle one. Each pen
+//! square grid ([`Ids::side`]: 3 × 3 for nine, 5 × 5 for 25),
+//! [`Ids::spacing`] apart, and a closed booth for the player above the
+//! middle one. Each pen
 //! is a floor piece walled on four sides, with a navmesh of its own, so
 //! actors placed in it can move and fight there, out of sight of the other
 //! pens; a batch can run a setup in each at once. The booth (floor, walls
 //! and ceiling, no navmesh) keeps the player out of reach and out of sight,
-//! every pen within about 2300 units of it in the 3 × 3 grid and 4200 in
-//! the 5 × 5.
+//! every pen within about 2300 units of it in the 3 × 3 grid and 10,000
+//! in the 5 × 5.
+//!
+//! The walls don't stop sound: with pens [`SPACING`] apart, idle enemies
+//! began searching for a neighbouring pen's fight 16 to 27 s in
+//! (`research/pens25.md`). The 5 × 5 pens are [`WIDE_SPACING`] apart, so
+//! actors in neighbouring pens are farther apart than `fSneakMaxDistance`
+//! (2500 in Skyrim.esm: an interior's detection fades to nothing there).
 //!
 //! The cell's references and navmeshes are written as the game's own are:
 //! - The pens and booth are `WRIntFloorSTMid01Large` (a flat 1024 square at
@@ -35,6 +42,9 @@ use super::venv::xcll;
 
 /// Distance between neighbouring pens' centres.
 pub const SPACING: f32 = 1400.0;
+/// The 5 × 5 pens' spacing: `fSneakMaxDistance` (2500) and both pens'
+/// half-widths of navmesh (440 each) between their actors, and a margin.
+pub const WIDE_SPACING: f32 = 3500.0;
 /// Height of the booth's floor above the pens'.
 pub const BOOTH_Z: f32 = 1100.0;
 /// Half the floor piece's side.
@@ -56,6 +66,8 @@ const TRIANGLE_FOUND: u16 = 0x800;
 /// (`navmeshes`, one a pen in a row); the grid's side.
 pub struct Ids {
     pub side: usize,
+    /// Distance between neighbouring pens' centres.
+    pub spacing: f32,
     pub cell: u32,
     pub markers: u32,
     pub booth: u32,
@@ -83,13 +95,13 @@ pub struct Battery {
     pub navi: RecordBuilder,
 }
 
-/// Pen `i`'s centre in a grid `side` across: row-major from the
-/// south-west, the middle one at the origin.
-pub fn centre(side: usize, i: usize) -> [f32; 3] {
+/// Pen `i`'s centre in a grid `side` across, `spacing` apart: row-major
+/// from the south-west, the middle one at the origin.
+pub fn centre(side: usize, spacing: f32, i: usize) -> [f32; 3] {
     let mid = (side / 2) as f32;
     let col = (i % side) as f32 - mid;
     let row = (i / side) as f32 - mid;
-    [col * SPACING, row * SPACING, 0.0]
+    [col * spacing, row * spacing, 0.0]
 }
 
 /// The booth's centre: above the middle pen.
@@ -257,13 +269,13 @@ pub fn build(lo: &LoadOrder, ids: &Ids, edid: &str, name: &str) -> Result<Batter
     let side = ids.side;
     ensure!(side % 2 == 1, "the booth is above a middle pen");
     let mut persistent: Vec<RecordBuilder> = (0..ids.pens())
-        .map(|i| marker(ids.markers + i as u32, centre(side, i)))
+        .map(|i| marker(ids.markers + i as u32, centre(side, ids.spacing, i)))
         .collect();
     persistent.push(marker(ids.booth, booth()));
 
     let mut pieces = Vec::new();
     for i in 0..ids.pens() {
-        pieces.extend(box_pieces(centre(side, i), true, false));
+        pieces.extend(box_pieces(centre(side, ids.spacing, i), true, false));
     }
     pieces.extend(box_pieces(booth(), true, true));
     ensure!(pieces.len() as u32 == ids.statics_count());
@@ -286,7 +298,7 @@ pub fn build(lo: &LoadOrder, ids: &Ids, edid: &str, name: &str) -> Result<Batter
     let mut navi = RecordBuilder::new(b"NAVI", NAVI).u32(b"NVER", 12);
     for i in 0..ids.pens() {
         let id = own(ids.navmeshes + i as u32);
-        let at = centre(side, i);
+        let at = centre(side, ids.spacing, i);
         temporary.push(
             RecordBuilder::new(b"NAVM", id).field(b"NVNM", &nvnm(cell_id, at, NAV_HALF, NAV_QUADS)),
         );
@@ -327,7 +339,7 @@ mod tests {
     #[test]
     fn a_pen_navmesh_parses_and_its_triangles_join_as_vanilla_ones_do() {
         let cell = FormId(0x0100_0A31);
-        let at = centre(3, 2);
+        let at = centre(3, SPACING, 2);
         let data = nvnm(cell, at, NAV_HALF, NAV_QUADS);
         let mesh = NavMesh::parse(&data, |f| f).expect("parses");
         mesh.validate().unwrap();
@@ -382,21 +394,21 @@ mod tests {
 
     #[test]
     fn pens_are_far_apart_and_the_booth_near_them_all() {
-        for (side, reach) in [(3, 2300.0), (5, 4200.0)] {
+        for (side, spacing, reach) in [(3, SPACING, 2300.0), (5, WIDE_SPACING, 10_000.0)] {
             for i in 0..side * side {
                 for j in 0..i {
-                    let (a, b) = (centre(side, i), centre(side, j));
+                    let (a, b) = (centre(side, spacing, i), centre(side, spacing, j));
                     let d = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt();
-                    assert!(d >= SPACING - 0.1);
+                    assert!(d >= spacing - 0.1);
                 }
-                let (a, b) = (centre(side, i), booth());
+                let (a, b) = (centre(side, spacing, i), booth());
                 let d = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
                 assert!(
                     d < reach,
                     "pen {i} of {side} × {side} is {d} from the booth"
                 );
             }
-            assert_eq!(centre(side, side * side / 2), [0.0, 0.0, 0.0]);
+            assert_eq!(centre(side, spacing, side * side / 2), [0.0, 0.0, 0.0]);
         }
     }
 }

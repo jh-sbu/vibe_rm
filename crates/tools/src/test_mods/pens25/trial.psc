@@ -1,6 +1,9 @@
 ; test-mod pens25: whether the 5 x 5 test pens give readings as good as the
-; 3 x 3. Its far pens are up to about 4100 from the player in the booth
-; (the 3 x 3's, 2300), and 25 setups load the game and its scripts more.
+; 3 x 3. Run 2 (2026-11-29): the pens 3500 apart, not 1400, so a pen's
+; actors are beyond fSneakMaxDistance (2500) of the next pen's (run 1:
+; idle watchers searched for the next pen's fight). Its far pens are up to
+; about 9960 from the player in the booth (run 1: 4100; the 3 x 3's,
+; 2300), and 25 setups load the game and its scripts more.
 ; Readings SE gave steadily before are repeated in every pen and compared
 ; across them: a keen swordsman's swings (1.06 to 1.11 s apart,
 ; autotest32) and a disarmed fighter's dagger (2.73 to 2.87 s, autotest30
