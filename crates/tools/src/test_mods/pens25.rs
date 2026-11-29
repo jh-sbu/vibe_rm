@@ -42,6 +42,9 @@
 //! a save. After a crash, load the newest save, open the console at once
 //! and `set VrmPn25SkipTest to <n>` to step past test n (see the module doc
 //! of `test_mods`). Read with `vrm-tool test-results`.
+//!
+//! Run in Skyrim SE on 2026-11-29: the readings, and what they mean for
+//! batches in the pens, are in `research/pens25.md`.
 
 use anyhow::Result;
 use esp::LoadOrder;

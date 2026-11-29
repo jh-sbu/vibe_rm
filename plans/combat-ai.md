@@ -176,8 +176,9 @@ each sub-step is one commit.
 
 ### 0b. Probes that tell mechanisms apart
 
-A batch (the 5 × 5 pens if `test-mod pens25` shows they work, else the
-3 × 3), each probe built to separate candidate rules rather than to time
+A batch in the 5 × 5 pens (`research/pens25.md`: usable, with controls
+for swing probes and no enemies in neighbouring pens for more than about
+15 s), each probe built to separate candidate rules rather than to time
 one more case:
 
 - **Rearming**: the 2.8 s after a disarm may be the disarm's stagger
