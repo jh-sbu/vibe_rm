@@ -602,3 +602,369 @@ fn vigilant_healing() {
         ),
     )]);
 }
+
+/// A graph variable of `a`'s, as `GetAnimationVariableFloat` reads it.
+fn anim(f: &mut Fight, a: FormId, name: &str) -> f32 {
+    f.e.anim_variable(a, name)
+}
+
+/// Casts our setup spell `edid` from `by` at `at`, as a script would.
+fn cast(f: &mut Fight, edid: &str, by: FormId, at: FormId) {
+    let spell = f.form(edid);
+    let (b, t) = (f.e.object_value(by), f.e.object_value(at));
+    f.call(spell, "spell", "cast", &[b, t]);
+}
+
+/// What a stagger (or a disarm) does to A over `secs`, polled each frame:
+/// when `IsStaggering` turns on (with `staggerMagnitude` then) and off,
+/// when `bEquipOK` turns off and on, when the sword is lost and when the
+/// next weapon comes, from the action. `take`: remove the sword once the
+/// stagger shows (1) or once it has ended (2).
+#[derive(Debug, Default)]
+struct Staggered {
+    on: Option<(f32, f32)>,
+    off: Option<f32>,
+    ok_off: Option<f32>,
+    ok_on: Option<f32>,
+    lost: Option<f32>,
+    armed: Option<f32>,
+}
+
+fn watch_stagger(f: &mut Fight, a: FormId, secs: f32, take: u8) -> Staggered {
+    let sword = f.form("IronSword");
+    let mut s = Staggered::default();
+    let t0 = f.t;
+    let mut taken = false;
+    while f.t - t0 < secs {
+        f.run(1.0 / 30.0);
+        let t = f.t - t0;
+        let stag = anim(f, a, "IsStaggering") != 0.0;
+        let ok = anim(f, a, "bEquipOK") != 0.0;
+        if s.on.is_none() && stag {
+            s.on = Some((t, anim(f, a, "staggerMagnitude")));
+        }
+        if s.on.is_some() && s.off.is_none() && !stag {
+            s.off = Some(t);
+        }
+        if s.ok_off.is_none() && !ok {
+            s.ok_off = Some(t);
+        }
+        if s.ok_off.is_some() && s.ok_on.is_none() && ok {
+            s.ok_on = Some(t);
+        }
+        let held = f.weapon(a);
+        if s.lost.is_none() && held != Some(sword) {
+            s.lost = Some(t);
+        }
+        if s.lost.is_some() && s.armed.is_none() && held.is_some() {
+            s.armed = Some(t);
+        }
+        let due = match take {
+            1 => s.on.is_some(),
+            2 => s.off.is_some(),
+            _ => false,
+        };
+        if due && !taken {
+            taken = true;
+            f.remove_item(a, "IronSword", 1);
+        }
+    }
+    s
+}
+
+/// Staggers and the disarm's hold (`research/autotest34.md`, Hold).
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn staggering() {
+    let run = |seed, spell: &str, secs, take, no_stagger: bool| {
+        let (mut f, a, o) = rearm_setup(seed);
+        if no_stagger {
+            f.call(
+                a,
+                "objectreference",
+                "setanimationvariablebool",
+                &[Value::String("bNoStagger".into()), Value::Bool(true)],
+            );
+        }
+        cast(&mut f, spell, o, a);
+        watch_stagger(&mut f, a, secs, take)
+    };
+    let seeds = &SEEDS[..2];
+    let disarm: Vec<_> = seeds
+        .iter()
+        .map(|&s| run(s, "VrmFightDisarm", 5.0, 0, false))
+        .collect();
+    let no_stagger: Vec<_> = seeds
+        .iter()
+        .map(|&s| run(s, "VrmFightDisarm", 4.0, 0, true))
+        .collect();
+    let strong: Vec<_> = seeds
+        .iter()
+        .map(|&s| run(s, "VrmFightStagger90", 5.0, 0, false))
+        .collect();
+    let at_start: Vec<_> = seeds
+        .iter()
+        .map(|&s| run(s, "VrmFightStagger50", 4.0, 1, false))
+        .collect();
+    let at_end: Vec<_> = seeds
+        .iter()
+        .map(|&s| run(s, "VrmFightStagger90", 6.0, 2, false))
+        .collect();
+    let after_loss = |s: &Staggered| s.armed.zip(s.lost).map(|(a, l)| a - l);
+    verdict(&[
+        (
+            // SE: on 0.42 s after the cast, magnitude 1.00, in all 6 pens.
+            "a disarm staggers at magnitude 1",
+            Expect::Fails("step 5"),
+            agrees(
+                disarm
+                    .iter()
+                    .all(|s| s.on.is_some_and(|(t, m)| t <= 1.0 && m >= 0.95)),
+                format!("{disarm:?}"),
+            ),
+        ),
+        (
+            // SE: `bEquipOK` off 0.44 to 3.01 s; the dagger 0.13 to 0.15 s
+            // after it returned.
+            "a disarmed fighter's dagger waits for bEquipOK (off 2 s or more, then within 0.4 s)",
+            Expect::Fails("step 5"),
+            agrees(
+                disarm.iter().all(|s| match (s.ok_off, s.ok_on, s.armed) {
+                    (Some(off), Some(on), Some(armed)) => {
+                        on - off >= 2.0 && armed >= on - 0.05 && armed - on <= 0.4
+                    }
+                    _ => false,
+                }),
+                format!("{disarm:?}"),
+            ),
+        ),
+        (
+            // SE: with `bNoStagger` set, no stagger and no loss, 5 pens.
+            "with bNoStagger set, a disarm takes nothing",
+            Expect::Fails("step 5"),
+            agrees(
+                no_stagger
+                    .iter()
+                    .all(|s| s.lost.is_none() && s.on.is_none()),
+                format!("{no_stagger:?}"),
+            ),
+        ),
+        (
+            // SE: on at 0.29 to 0.30 s, off at 3.25 to 3.27 (2.96 s), and
+            // `bEquipOK` off throughout.
+            "a 0.9 stagger lasts 2.6 to 3.3 s, bEquipOK off through it",
+            Expect::Passes,
+            agrees(
+                strong
+                    .iter()
+                    .all(|s| match (s.on, s.off, s.ok_off, s.ok_on) {
+                        (Some((on, _)), Some(off), Some(ok_off), Some(ok_on)) => {
+                            (2.6..=3.3).contains(&(off - on))
+                                && ok_off <= on + 0.1
+                                && ok_on >= off - 0.1
+                        }
+                        _ => false,
+                    }),
+                format!("{strong:?}"),
+            ),
+        ),
+        (
+            // SE: the stagger cut short 0.3 to 0.4 s after the removal; the
+            // dagger 0.20 to 0.31 s after the loss.
+            "the sword taken at a stagger's start: the dagger within 0.6 s",
+            Expect::Fails("step 5"),
+            agrees(
+                at_start
+                    .iter()
+                    .all(|s| after_loss(s).is_some_and(|d| d <= 0.6)),
+                format!("{at_start:?}"),
+            ),
+        ),
+        (
+            // SE: the dagger 0.25 to 0.40 s after the loss.
+            "the sword taken once a stagger ends: the dagger within 0.6 s",
+            Expect::Fails("step 5"),
+            agrees(
+                at_end
+                    .iter()
+                    .all(|s| after_loss(s).is_some_and(|d| d <= 0.6)),
+                format!("{at_end:?}"),
+            ),
+        ),
+    ]);
+}
+
+/// Fleeing (`known_ambiguities/combat-fleeing.md`: autotest4, 22, 23).
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn fleeing() {
+    // `who` set on by `by` (both ways), `health` its health (and that
+    // fraction of it, when below 1); whether and when it flees in `secs`.
+    let run = |seed, who: &str, by: &str, health: Option<(f32, f32)>, secs| {
+        let mut f = Fight::seeded(&[], seed);
+        let a = f.spawn("A", &npc(who), 0.0, -100.0);
+        let b = f.spawn("B", &npc(by), 0.0, 150.0);
+        tough(&mut f, b);
+        f.run(1.0);
+        if let Some((most, frac)) = health {
+            f.force_value(a, "Health", most);
+            f.call(
+                a,
+                "actor",
+                "restoreactorvalue",
+                &[Value::String("Health".into()), Value::Float(10000.0)],
+            );
+            f.run(0.2);
+            f.damage_value(a, "Health", most * (1.0 - frac));
+        }
+        f.fight(b, a, true);
+        let t0 = f.t;
+        f.run_until(secs, |f| f.e.is_fleeing(a)).then(|| f.t - t0)
+    };
+    let coward: Vec<_> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "Coward", "Brute", None, 3.0))
+        .collect();
+    let average: Vec<_> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "Average", "Level20Fighter", None, 12.0))
+        .collect();
+    let hurt: Vec<_> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "Average", "Level20Fighter", Some((3000.0, 0.18)), 20.0))
+        .collect();
+    verdict(&[
+        (
+            // SE: a coward set on by a level 50 brute fled at once.
+            "a coward flees a brute within 1 s",
+            Expect::Passes,
+            agrees(
+                coward.iter().all(|t| t.is_some_and(|t| t <= 1.0)),
+                times(&coward),
+            ),
+        ),
+        (
+            // SE: an Average NPC, unharmed, didn't flee a level 20 fighter
+            // in 12 s (autotest22), its health falling to 72%. Ours flees
+            // within it, once hurt.
+            "an unharmed Average doesn't flee a level 20 fighter, 12 s",
+            Expect::Fails("step 3d"),
+            agrees(average.iter().all(Option::is_none), times(&average)),
+        ),
+        (
+            // SE: an Average NPC with 3000 health at 18% fought on for 20 s
+            // (autotest23; autotest22's at 40% fell to 18% and didn't flee).
+            "an Average at 18% doesn't flee a level 20 fighter, 20 s",
+            Expect::Fails("step 3d"),
+            agrees(hurt.iter().all(Option::is_none), times(&hurt)),
+        ),
+    ]);
+}
+
+/// Wards (`known_ambiguities/wards.md`: autotest22, 23): a Vigilant held
+/// 700 from a held fire warlock casting at it.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn warding() {
+    let run = |seed| {
+        let mut f = Fight::seeded(&["WarlockFaction", "VigilantOfStendarrFaction"], seed);
+        let v = f.spawn("Vigilant", "EncVigilantOfStendarr01NordF", 0.0, -350.0);
+        let w = f.spawn("Warlock", "EncWarlockFire03BretonM", 0.0, 350.0);
+        tough(&mut f, v);
+        tough(&mut f, w);
+        f.hold(v, false);
+        f.hold(w, false);
+        f.run(1.0);
+        f.fight(w, v, true);
+        let mut most: f32 = 0.0;
+        let mut hits = 0;
+        let t0 = f.t;
+        while f.t - t0 < 15.0 {
+            f.run(1.0 / 30.0);
+            most = most.max(f.e.actor_value_named(v, "WardPower"));
+        }
+        hits += f
+            .of("Vigilant")
+            .iter()
+            .filter(|l| l.contains("hit by Warlock"))
+            .count();
+        (most, hits)
+    };
+    let r: Vec<(f32, usize)> = SEEDS[..2].iter().map(|&s| run(s)).collect();
+    verdict(&[(
+        // SE: `WardPower` 0 throughout 15 s, with 21 to 43 magicka and with
+        // 300; held by `SetDontMove` (the note suspects the hold).
+        "a held Vigilant doesn't ward a held fire warlock's spells, 15 s",
+        Expect::Fails("step 6a"),
+        agrees(
+            r.iter().all(|&(w, _)| w == 0.0),
+            format!("most WardPower, hits taken: {r:?}"),
+        ),
+    )]);
+}
+
+/// Disarm's level cap (`known_ambiguities/disarm.md`: autotest28): our
+/// Disarm (12) at a level 15 fighter mid-swing.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn disarm_cap() {
+    let run = |seed| {
+        let mut f = Fight::seeded(&[], seed);
+        let a = f.spawn("A", &npc("Level15Swordsman"), 0.0, -100.0);
+        let o = f.spawn("O", &npc("Swordsman"), 0.0, 150.0);
+        tough(&mut f, a);
+        tough(&mut f, o);
+        f.hold(o, false);
+        f.run(1.0);
+        f.fight(a, o, true);
+        assert!(f.run_until_swing(a, 15.0));
+        cast(&mut f, "VrmFightDisarm", o, a);
+        f.run(3.0);
+        let sword = f.form("IronSword");
+        f.weapon(a) == Some(sword)
+    };
+    let kept: Vec<bool> = SEEDS[..2].iter().map(|&s| run(s)).collect();
+    verdict(&[(
+        // SE: magnitude 12 at level 15 fighters mid-swing: 0 of 3 disarmed.
+        "Disarm (12) leaves a level 15 fighter's sword",
+        Expect::Passes,
+        agrees(kept.iter().all(|&k| k), format!("kept: {kept:?}")),
+    )]);
+}
+
+/// NPCs' arrows (`known_ambiguities/combat-state.md`: autotest3, the
+/// archer's 40 arrows all there after; autotest31, none used in 40 s).
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn arrows() {
+    let run = |seed| {
+        let mut f = Fight::seeded(&[], seed);
+        let a = f.spawn("Archer", &npc("ArcherOnly"), 0.0, -400.0);
+        let o = f.spawn("O", &npc("Swordsman"), 0.0, 400.0);
+        tough(&mut f, a);
+        tough(&mut f, o);
+        f.hold(o, false);
+        f.run(1.0);
+        let arrow = f.form("IronArrow");
+        let count = |f: &Fight| f.e.inventories.get(&a).map_or(0, |i| i.count(arrow));
+        let before = count(&f);
+        f.fight(a, o, true);
+        f.run(20.0);
+        let shots = f
+            .of("O")
+            .iter()
+            .filter(|l| l.contains("hit by Archer with HuntingBow"))
+            .count();
+        (shots, before - count(&f))
+    };
+    let r: Vec<(usize, i32)> = SEEDS[..2].iter().map(|&s| run(s)).collect();
+    verdict(&[(
+        // SE: arrows landed, none used up.
+        "an archer's arrows land and aren't used up, 20 s",
+        Expect::Passes,
+        agrees(
+            r.iter().all(|&(shots, used)| shots > 0 && used == 0),
+            format!("arrows landed, used: {r:?}"),
+        ),
+    )]);
+}

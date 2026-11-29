@@ -6,11 +6,11 @@ autotest31 and 32 run in SE: `research/autotest31.md`,
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
 `research/autotest33.md`): no rearm delay, only the disarm's hold; the
 chance to chain a swing tracks Offensive Mult; potions start at the
-bleedout line. Step 1b's first checks done (2026-11-29:
-`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 18 checks
-in 7 tests, 5 agreeing today, 13 marked failing with the step meant to
-fix each. autotest34 (built) follows up what the disarm holds with and
-healing spells against potions. The first draft made steps 2 and 3 pure
+bleedout line. Step 1b under way (2026-11-29:
+`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 30 checks
+in 12 tests, 9 agreeing today, 21 marked failing with the step meant to
+fix each. autotest34 (run) found what the disarm holds with: a
+magnitude-1 stagger. The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
 "What counts as a regression".
 
@@ -246,16 +246,30 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today: rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (9): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
-  hand; the Vigilant heals from 0.18 and stops by 0.27. Failing, by step:
-  removal, unequip and a fight starting again not rearming, an archer
-  not taking its sword (5); no chaining (keen gaps 2.17 s against 1.08),
-  power attacks 9%, 19 blows in 40 s at Offensive 0 against 7 (3a); the
-  bow-only archer's back-off not reliable (3c); no potions at bleedout,
-  no floor pickup (7); switching to whoever hits it, no new target when
-  the old is gone (8). Still to add: shared knowledge, fleeing, wards and
-  the other `known_ambiguities/` readings the ground rules name.
+  hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
+  length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
+  cap; NPCs' arrows landing and not used up. Failing, by step:
+  - 5 (9): removal, unequip and a fight starting again not rearming; an
+    archer not taking its sword; the disarm not staggering, not waiting
+    on `bEquipOK`, working under `bNoStagger`; a sword taken during or
+    after a stagger not replaced.
+  - 3a (4): no chaining (keen gaps 2.17 s against 1.08), power attacks
+    9%, 19 blows in 40 s at Offensive 0 against 7.
+  - 3c (1): the bow-only archer's back-off not reliable.
+  - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
+  - 6a (1): a held Vigilant warding a held warlock's spells.
+  - 7 (2): no potions at bleedout, no floor pickup.
+  - 8 (2): switching to whoever hits it, no new target when the old is
+    gone.
+
+  Still to add: assistance and friendly fire (`combat-assistance.md`:
+  they need faction records in the setup plugin), shared knowledge
+  (autotest31, which settled little), sprinting (`combat-movement.md`),
+  and the other readings the ground rules name (`combat-conditions.md`,
+  `power-bash.md`, `staffs.md`, `shouts.md`, `followers.md`,
+  `critical-hits.md`).
 
 ### 2. Blackboard
 
@@ -474,7 +488,9 @@ Steps 0 to 5 settle the disarm question; 6 and 7 the Vigilant's.
 - Why autotest23's disarmed NPC hadn't drawn its dagger after 4 s when
   autotest30's drew one at 2.8 s. It isn't the held opponent: autotest31's
   held ones drew at 2.73 to 2.87 s.
-- Whether NPCs use up arrows (autotest31's archers' counts never dropped)
-  and whether they shot at all.
+- Settled: NPCs don't use up arrows (autotest3, in
+  `known_ambiguities/combat-state.md`: the archer's 40 arrows all there
+  after its arrows landed; autotest31: none used in 40 s). The suite's
+  `arrows` check keeps it.
 - How the first potion's line relates to the Vigilant's heals (below about
   0.18, stopping near 0.25): one rule for Restore, spell or potion?

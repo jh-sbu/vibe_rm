@@ -93,7 +93,11 @@ match ours (`fFleeIsSafeTimer` 30, `fCombatFleeDistanceInterior` 2048 /
 `fCombatGroupCombatStrengthUpdateTime` 2,
 `fCombatLowFleeingTargetHitPercent` 0.25,
 `fCombatDetectionFleeingLostRemoveTime` 30). So Average confidence doesn't
-flee at 18% here, and ours still would: differs, the cause open.
+flee at 18% here, and ours still would: differs, the cause open. The
+conformance suite (`src/ai/conformance.rs`, `fleeing`, 2026-11-29) found
+ours flees the unharmed case too: an Average NPC set on by a level 20
+fighter fled after 5.3 and 10.2 s (two seeds), once hurt, where SE's
+fought on for 12 s.
 
 ## Unconfirmed
 

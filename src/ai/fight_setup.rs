@@ -7,7 +7,11 @@
 //! absolute path; never into the game's Data.
 //!
 //! Each record's editor id is `VrmFight<Name>`; [`npc`] and [`style`] give
-//! the names.
+//! the names. The spells, cast by script as the probes cast theirs:
+//! `VrmFightDisarm` (a target-actor copy of `VoiceDisarmEffect01`, 12, as
+//! `OurDisarm`), `VrmFightStagger50` and `VrmFightStagger90` (copies of
+//! `StaggerAttackFFContact` at 0.5 and 0.9, as `OurStagger` and
+//! `OurStaggerStrong`).
 
 use esp::writer::{Node, RecordBuilder, write_plugin};
 use esp::{FormId, LoadOrder};
@@ -28,79 +32,89 @@ const STYLES: &[(&str, f32)] = &[
 ];
 
 /// Our fighters: name, items (editor id, count), combat style (ours by
-/// name, or a vanilla editor id), aggression.
+/// name, or a vanilla editor id), aggression, confidence and level.
 struct Fighter {
     name: &'static str,
     items: &'static [(&'static str, u32)],
     style: Option<&'static str>,
     aggression: u8,
+    confidence: u8,
+    level: u16,
+}
+
+/// A level 1 swordsman of `style`, brave, aggressive.
+const fn swordsman(name: &'static str, style: Option<&'static str>) -> Fighter {
+    Fighter {
+        name,
+        items: &[("IronSword", 1)],
+        style,
+        aggression: 1,
+        confidence: 3,
+        level: 1,
+    }
 }
 
 const FIGHTERS: &[Fighter] = &[
     // `LowFighterBase` (autotest22 on): a level 1 swordsman.
-    Fighter {
-        name: "Swordsman",
-        items: &[("IronSword", 1)],
-        style: None,
-        aggression: 1,
-    },
+    swordsman("Swordsman", None),
     // `SwingTimid` and the rest (autotest31, 33): the same, of a style.
-    Fighter {
-        name: "SwordsmanOff0",
-        items: &[("IronSword", 1)],
-        style: Some("Off0"),
-        aggression: 1,
-    },
-    Fighter {
-        name: "SwordsmanOff25",
-        items: &[("IronSword", 1)],
-        style: Some("Off25"),
-        aggression: 1,
-    },
-    Fighter {
-        name: "SwordsmanOff50",
-        items: &[("IronSword", 1)],
-        style: Some("Off50"),
-        aggression: 1,
-    },
-    Fighter {
-        name: "SwordsmanOff75",
-        items: &[("IronSword", 1)],
-        style: Some("Off75"),
-        aggression: 1,
-    },
-    Fighter {
-        name: "SwordsmanOff100",
-        items: &[("IronSword", 1)],
-        style: Some("Off100"),
-        aggression: 1,
-    },
+    swordsman("SwordsmanOff0", Some("Off0")),
+    swordsman("SwordsmanOff25", Some("Off25")),
+    swordsman("SwordsmanOff50", Some("Off50")),
+    swordsman("SwordsmanOff75", Some("Off75")),
+    swordsman("SwordsmanOff100", Some("Off100")),
     // `LowLoggedBase`: a level 1 NPC with nothing, unaggressive.
     Fighter {
-        name: "Unarmed",
         items: &[],
-        style: None,
         aggression: 0,
+        ..swordsman("Unarmed", None)
     },
     // `PotionFighterBase` (autotest31).
     Fighter {
-        name: "PotionFighter",
         items: &[("IronSword", 1), ("RestoreHealth01", 3)],
-        style: None,
-        aggression: 1,
+        ..swordsman("PotionFighter", None)
     },
     // `ArcherBladeBase`, `ArcherOnlyBase` (autotest31).
     Fighter {
-        name: "ArcherBlade",
         items: &[("HuntingBow", 1), ("IronArrow", 60), ("IronSword", 1)],
-        style: Some("csHumanMissile"),
-        aggression: 1,
+        ..swordsman("ArcherBlade", Some("csHumanMissile"))
     },
     Fighter {
-        name: "ArcherOnly",
         items: &[("HuntingBow", 1), ("IronArrow", 60)],
-        style: Some("csHumanMissile"),
-        aggression: 1,
+        ..swordsman("ArcherOnly", Some("csHumanMissile"))
+    },
+    // `BruteBase` (autotest4): level 50, a greatsword, very aggressive,
+    // foolhardy. `Level20FighterBase` (autotest22): level 20, a greatsword.
+    Fighter {
+        items: &[("IronGreatsword", 1)],
+        aggression: 2,
+        confidence: 4,
+        level: 50,
+        ..swordsman("Brute", None)
+    },
+    Fighter {
+        items: &[("IronGreatsword", 1)],
+        aggression: 2,
+        confidence: 4,
+        level: 20,
+        ..swordsman("Level20Fighter", None)
+    },
+    // `AverageBase` and `CowardBase` (autotest4, 22, 23): level 10, a sword,
+    // confidence 2 (Average) and 0 (Cowardly).
+    Fighter {
+        confidence: 2,
+        level: 10,
+        ..swordsman("Average", None)
+    },
+    Fighter {
+        confidence: 0,
+        level: 10,
+        ..swordsman("Coward", None)
+    },
+    // `Level15FighterBase` (autotest27, 28): above Disarm's cap of 12.
+    Fighter {
+        level: 15,
+        ..swordsman("Level15Swordsman", None)
     },
 ];
 
@@ -188,10 +202,32 @@ fn build(lo: &LoadOrder) -> Vec<u8> {
             commoner,
             race,
             citizen,
-            f.aggression,
+            (f.aggression, f.confidence),
+            f.level,
             &items,
             style,
         ));
+    }
+    // Target-actor copies of the disarm and stagger effects, and spells.
+    let mut effects = Vec::new();
+    let mut spells = Vec::new();
+    for (from, effect, casts) in [
+        (
+            "VoiceDisarmEffect01",
+            "VrmFightDisarmEffect",
+            &[("VrmFightDisarm", 12.0f32)][..],
+        ),
+        (
+            "StaggerAttackFFContact",
+            "VrmFightStaggerEffect",
+            &[("VrmFightStagger50", 0.5), ("VrmFightStagger90", 0.9)][..],
+        ),
+    ] {
+        let mgef = own(take());
+        effects.push(target_actor_copy(lo, from, mgef, effect));
+        for &(edid, magnitude) in casts {
+            spells.push(spell(own(take()), edid, mgef, magnitude));
+        }
     }
     write_plugin(
         0,
@@ -199,13 +235,68 @@ fn build(lo: &LoadOrder) -> Vec<u8> {
         "vibe_rm",
         "the fight harness's setups",
         next,
-        &[Node::top(b"NPC_", npcs), Node::top(b"CSTY", styles)],
+        &[
+            Node::top(b"MGEF", effects),
+            Node::top(b"SPEL", spells),
+            Node::top(b"NPC_", npcs),
+            Node::top(b"CSTY", styles),
+        ],
     )
 }
 
-/// A level 1 NPC as the autotest builder writes one (`autotest21.rs`'s
-/// `Npc::record`): traits from `template`, confidence 3 (brave),
-/// assistance 0, every skill 15, 50 health, magicka and stamina.
+/// A copy of Skyrim.esm's magic effect `from`, cast fire-and-forget at a
+/// target actor (`DATA` casting type and delivery), as the test batches'
+/// copies are (`autotest21.rs`).
+fn target_actor_copy(lo: &LoadOrder, from: &str, form: FormId, edid: &str) -> RecordBuilder {
+    let id = lo.find_editor_id(from).unwrap_or_else(|| panic!("{from}"));
+    let rec = lo.get(id).unwrap();
+    let mut out = RecordBuilder::new(&rec.tag().0, form)
+        .flags(rec.flags() & !esp::record_flags::COMPRESSED)
+        .version(rec.version())
+        .zstring(b"EDID", edid);
+    for sub in rec.subrecords() {
+        let tag = sub.tag.0;
+        if matches!(&tag, b"EDID" | b"VMAD" | b"FULL" | b"DESC") {
+            continue;
+        }
+        let mut data = sub.data.to_vec();
+        if &tag == b"DATA" && data.len() >= 0x58 {
+            data[0x50..0x54].copy_from_slice(&1u32.to_le_bytes()); // fire and forget
+            data[0x54..0x58].copy_from_slice(&3u32.to_le_bytes()); // target actor
+        }
+        out = out.field(&tag, &data);
+    }
+    out
+}
+
+/// A fire-and-forget target-actor spell of one effect, no cost.
+fn spell(form: FormId, edid: &str, effect: FormId, magnitude: f32) -> RecordBuilder {
+    let mut spit = Vec::with_capacity(36);
+    spit.extend_from_slice(&0u32.to_le_bytes()); // cost
+    spit.extend_from_slice(&1u32.to_le_bytes()); // manual cost
+    spit.extend_from_slice(&0u32.to_le_bytes()); // a spell
+    spit.extend_from_slice(&0f32.to_le_bytes()); // charge time
+    spit.extend_from_slice(&1u32.to_le_bytes()); // fire and forget
+    spit.extend_from_slice(&3u32.to_le_bytes()); // target actor
+    spit.extend_from_slice(&0f32.to_le_bytes()); // cast duration
+    spit.extend_from_slice(&0f32.to_le_bytes()); // range
+    spit.extend_from_slice(&0u32.to_le_bytes()); // half cost perk
+    let mut efit = magnitude.to_le_bytes().to_vec();
+    efit.extend_from_slice(&0u32.to_le_bytes()); // area
+    efit.extend_from_slice(&0u32.to_le_bytes()); // duration
+    RecordBuilder::new(b"SPEL", form)
+        .zstring(b"EDID", edid)
+        .field(b"OBND", &[0; 12])
+        .zstring(b"FULL", edid)
+        .zstring(b"DESC", "")
+        .field(b"SPIT", &spit)
+        .form(b"EFID", effect)
+        .field(b"EFIT", &efit)
+}
+
+/// An NPC as the autotest builder writes one (`autotest21.rs`'s
+/// `Npc::record`): traits from `template`, assistance 0, every skill 15,
+/// 50 health, magicka and stamina.
 #[allow(clippy::too_many_arguments)]
 fn npc_record(
     form: FormId,
@@ -213,7 +304,8 @@ fn npc_record(
     template: FormId,
     race: FormId,
     class: FormId,
-    aggression: u8,
+    (aggression, confidence): (u8, u8),
+    level: u16,
     items: &[(FormId, u32)],
     style: Option<FormId>,
 ) -> RecordBuilder {
@@ -221,7 +313,7 @@ fn npc_record(
     acbs.extend_from_slice(&0u32.to_le_bytes()); // flags
     acbs.extend_from_slice(&0i16.to_le_bytes()); // magicka offset
     acbs.extend_from_slice(&0i16.to_le_bytes()); // stamina offset
-    acbs.extend_from_slice(&1u16.to_le_bytes()); // level
+    acbs.extend_from_slice(&level.to_le_bytes());
     acbs.extend_from_slice(&1u16.to_le_bytes()); // calc min
     acbs.extend_from_slice(&0u16.to_le_bytes()); // calc max
     acbs.extend_from_slice(&100u16.to_le_bytes()); // speed
@@ -230,7 +322,7 @@ fn npc_record(
     acbs.extend_from_slice(&0i16.to_le_bytes()); // health offset
     acbs.extend_from_slice(&0u16.to_le_bytes()); // bleedout override
     let mut aidt = [0u8; 20];
-    aidt[..6].copy_from_slice(&[aggression, 3, 50, 3, 0, 0]);
+    aidt[..6].copy_from_slice(&[aggression, confidence, 50, 3, 0, 0]);
     let mut dnam = vec![15u8; 18];
     dnam.extend_from_slice(&[0; 18]);
     for _ in 0..3 {
