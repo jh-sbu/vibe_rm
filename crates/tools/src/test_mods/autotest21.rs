@@ -96,10 +96,22 @@ pub(super) struct Batch {
     /// skipping test n: a crash then shows in the newest save, and a reload
     /// can step past it. autotest21 and autotest22 saved every 20 tests.
     pub checkpoints: bool,
-    /// The test pens ([`pens`]): nine walled, navmeshed pens in a cell of
-    /// their own (`VrmAt21Pens`), the markers `Pen0` to `Pen8` at their
-    /// centres and `PenBooth` in the closed booth above them. autotest29 on.
-    pub pens: bool,
+    /// The test pens ([`pens`]), walled and navmeshed, in a cell of their
+    /// own, with a closed booth above them for the player.
+    pub pens: Pens,
+}
+
+/// Which battery of test pens a batch has.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Pens {
+    None,
+    /// Nine (`VrmAt21Pens`): the markers `Pen0` to `Pen8` at their centres
+    /// and `PenBooth` in the booth. autotest29 on.
+    Three,
+    /// 25 (`VrmAt21Pens25`): the markers in the form list `Pens25`, row-major
+    /// from the south-west, and `Pen25Booth` in the booth. `test-mod pens25`
+    /// on.
+    Five,
 }
 
 pub(super) const AUTOTEST21: Batch = Batch {
@@ -109,7 +121,7 @@ pub(super) const AUTOTEST21: Batch = Batch {
     probes_on_skill: false,
     cell_location: None,
     checkpoints: false,
-    pens: false,
+    pens: Pens::None,
 };
 
 /// autotest21's test sources, in running order (base first: the helpers).
@@ -261,14 +273,32 @@ const STYLE_KEEN: u32 = 0xA8D;
 const SWING_TIMID: u32 = 0xA8E;
 const SWING_KEEN: u32 = 0xA8F;
 const PEN_IDS: pens::Ids = pens::Ids {
+    side: 3,
     cell: PENS_CELL,
     markers: PEN_MARKERS,
     booth: PEN_BOOTH,
     statics: PEN_STATICS,
     navmeshes: PEN_NAVMESHES,
 };
+// Added for test-mod pens25: a 5 × 5 battery.
+const PENS25_CELL: u32 = 0xA90;
+const PEN25_MARKERS: u32 = 0xA91; // 25
+const PEN25_BOOTH: u32 = 0xAAA;
+const PEN25_LIST: u32 = 0xAAB;
+const PEN25_STATICS: u32 = 0xAB0; // PEN25_IDS.statics_count(): 131
+const PEN25_NAVMESHES: u32 = 0xB40; // 25
+const PEN25_IDS: pens::Ids = pens::Ids {
+    side: 5,
+    cell: PENS25_CELL,
+    markers: PEN25_MARKERS,
+    booth: PEN25_BOOTH,
+    statics: PEN25_STATICS,
+    navmeshes: PEN25_NAVMESHES,
+};
+const _: () = assert!(PEN25_STATICS + PEN25_IDS.statics_count() <= PEN25_NAVMESHES);
+const _: () = assert!(PEN_STATICS + PEN_IDS.statics_count() <= PEN_NAVMESHES);
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xA90;
+const NEXT_OBJECT: u32 = 0xB60;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -801,6 +831,13 @@ const PEN_OWN: &[(&str, &str, u32)] = &[
     ("PenBooth", "ObjectReference", PEN_BOOTH),
 ];
 
+/// The 5 × 5 pens' list of markers and booth, given only with
+/// [`Pens::Five`].
+const PEN25_OWN: &[(&str, &str, u32)] = &[
+    ("Pens25", "FormList", PEN25_LIST),
+    ("Pen25Booth", "ObjectReference", PEN25_BOOTH),
+];
+
 /// The weathers whose transitions are timed, with their trans deltas: the
 /// game's are 125 but for a few (DA02's 82, the Blue Palace fogs' 61).
 fn weathers(lo: &LoadOrder) -> Result<Vec<(FormId, u8)>> {
@@ -966,7 +1003,7 @@ fn header(batch: &Batch) -> String {
     for (name, ty, _) in VANILLA {
         s += &format!("{ty} Property {name} Auto\n");
     }
-    for (name, ty, _) in OWN.iter().chain(PEN_OWN) {
+    for (name, ty, _) in OWN.iter().chain(PEN_OWN).chain(PEN25_OWN) {
         s += &format!("{ty} Property {name} Auto\n");
     }
     for p in PROBE_LIST {
@@ -1447,10 +1484,13 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
     for (name, _, id) in OWN {
         properties.push((name.to_string(), object(own(*id))));
     }
-    if batch.pens {
-        for (name, _, id) in PEN_OWN {
-            properties.push((name.to_string(), object(own(*id))));
-        }
+    let pen_own = match batch.pens {
+        Pens::None => &[][..],
+        Pens::Three => PEN_OWN,
+        Pens::Five => PEN25_OWN,
+    };
+    for (name, _, id) in pen_own {
+        properties.push((name.to_string(), object(own(*id))));
     }
     for (k, (w, delta)) in weathers(lo)?.into_iter().enumerate() {
         let letter = ["A", "B", "C"][k];
@@ -1644,7 +1684,7 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
 
     let iron = v.id("ArmorIronCuirass")?;
     let leather = v.id("ArmorLeatherCuirass")?;
-    let lists = vec![
+    let mut lists = vec![
         form_list(
             TWO_SWORDS,
             "VrmAt21TwoSwords",
@@ -1675,6 +1715,12 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             &REMOTE.iter().map(|e| v.id(e)).collect::<Result<Vec<_>>>()?,
         ),
     ];
+    if batch.pens == Pens::Five {
+        let markers: Vec<FormId> = (0..PEN25_IDS.pens() as u32)
+            .map(|k| own(PEN25_MARKERS + k))
+            .collect();
+        lists.push(form_list(PEN25_LIST, "VrmAt21Pens25", &markers));
+    }
     let keywords = vec![records::keyword(LINK_KEYWORD, "VrmAt21LinkKeyword")];
     let outfits = vec![
         outfit(OUTFIT_A, "VrmAt21OutfitA", &[iron]),
@@ -2486,12 +2532,17 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
         .extend([Node::Record(cell), children]);
     // The test pens, and the navmesh info map's entries for them.
     let mut navi = Vec::new();
-    if batch.pens {
-        let battery = pens::build(lo, &PEN_IDS, "VrmAt21Pens", "vibe_rm Test Pens")?;
+    let battery = match batch.pens {
+        Pens::None => None,
+        Pens::Three => Some((&PEN_IDS, "VrmAt21Pens")),
+        Pens::Five => Some((&PEN25_IDS, "VrmAt21Pens25")),
+    };
+    if let Some((ids, edid)) = battery {
+        let battery = pens::build(lo, ids, edid, "vibe_rm Test Pens")?;
         cells
-            .entry((PENS_CELL % 10) as i32)
+            .entry((ids.cell % 10) as i32)
             .or_default()
-            .entry((PENS_CELL / 10 % 10) as i32)
+            .entry((ids.cell / 10 % 10) as i32)
             .or_default()
             .extend([Node::Record(battery.cell), battery.children]);
         navi.push(battery.navi);
@@ -2632,7 +2683,7 @@ pub(super) fn check_batch(batch: &Batch) {
         for (i, (name, ty, _)) in VANILLA.iter().enumerate() {
             properties.push((name.to_string(), form(0x1000 + i as u32, ty)));
         }
-        for (name, ty, object_id) in OWN.iter().chain(PEN_OWN) {
+        for (name, ty, object_id) in OWN.iter().chain(PEN_OWN).chain(PEN25_OWN) {
             properties.push((name.to_string(), form(own(*object_id).0, ty)));
         }
         for name in ["DeltaA", "DeltaB", "DeltaC"] {

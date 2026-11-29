@@ -52,7 +52,7 @@ use anyhow::Result;
 use esp::LoadOrder;
 
 use super::TestMod;
-use super::autotest21::{self, Batch};
+use super::autotest21::{self, Batch, Pens};
 
 const SOURCES: &[(&str, &str)] = &[
     ("base", include_str!("autotest22/base.psc")),
@@ -71,7 +71,7 @@ const AUTOTEST30: Batch = Batch {
     probes_on_skill: true,
     cell_location: None,
     checkpoints: true,
-    pens: true,
+    pens: Pens::Three,
 };
 
 pub fn build(lo: &LoadOrder) -> Result<TestMod> {
