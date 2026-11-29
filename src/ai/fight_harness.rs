@@ -124,26 +124,6 @@ impl Fight {
         );
     }
 
-    pub(crate) fn equip(&mut self, actor: FormId, edid: &str) {
-        let item = self.e.object_value(self.form(edid));
-        self.call(
-            actor,
-            "actor",
-            "equipitem",
-            &[item, Value::Bool(false), Value::Bool(true)],
-        );
-    }
-
-    pub(crate) fn remove_item(&mut self, actor: FormId, edid: &str, count: i32) {
-        let item = self.e.object_value(self.form(edid));
-        self.call(
-            actor,
-            "objectreference",
-            "removeitem",
-            &[item, Value::Int(count), Value::Bool(true)],
-        );
-    }
-
     /// `ForceActorValue` and `DamageActorValue`, as scripts set them.
     pub(crate) fn force_value(&mut self, actor: FormId, av: &str, v: f32) {
         self.call(
