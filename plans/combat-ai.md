@@ -6,7 +6,11 @@ autotest31 and 32 run in SE: `research/autotest31.md`,
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
 `research/autotest33.md`): no rearm delay, only the disarm's hold; the
 chance to chain a swing tracks Offensive Mult; potions start at the
-bleedout line. Next: 1b (the conformance suite). The first draft made steps 2 and 3 pure
+bleedout line. Step 1b's first checks done (2026-11-29:
+`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 18 checks
+in 7 tests, 5 agreeing today, 13 marked failing with the step meant to
+fix each. autotest34 (built) follows up what the disarm holds with and
+healing spells against potions. The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
 "What counts as a regression".
 
@@ -237,6 +241,21 @@ one more case:
 - The snapshot comparison becomes a report, not a failure: `check` prints
   the first differing line and passes, unless asked to fail
   (`VRM_STRICT=1`, for a change meant to change nothing).
+- Done (first checks): `src/ai/conformance.rs`, run with `cargo test --bin
+  vibe_rm conformance -- --include-ignored --nocapture` (about 75 s). The
+  probes' own records (level 1 swordsmen of each Offensive Mult, the
+  unarmed target, the potion fighter, the archers) are written by
+  `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
+  Agreeing today: rearm 2.83 s after a disarm; nothing drawn out of
+  combat; no potion above the bleedout line; no pickup with a weapon in
+  hand; the Vigilant heals from 0.18 and stops by 0.27. Failing, by step:
+  removal, unequip and a fight starting again not rearming, an archer
+  not taking its sword (5); no chaining (keen gaps 2.17 s against 1.08),
+  power attacks 9%, 19 blows in 40 s at Offensive 0 against 7 (3a); the
+  bow-only archer's back-off not reliable (3c); no potions at bleedout,
+  no floor pickup (7); switching to whoever hits it, no new target when
+  the old is gone (8). Still to add: shared knowledge, fleeing, wards and
+  the other `known_ambiguities/` readings the ground rules name.
 
 ### 2. Blackboard
 

@@ -7,9 +7,13 @@
 //! Swings, guards, casting, drawing, fleeing and targets are polled once
 //! a frame through the queries the condition functions and natives use.
 //!
-//! The trace reads none of `ai::combat`'s internals, so the restructure's
-//! refactor steps (2 and 3) must leave every trace unchanged. The seed is
-//! fixed and the frame steady, so a run repeats exactly.
+//! The trace reads none of `ai::combat`'s internals. The seed is fixed
+//! (or given, [`Fight::seeded`]) and the frame steady, so a run repeats
+//! exactly. The scenario snapshots below report what moved; they gate
+//! nothing unless `VRM_STRICT=1` (a change meant to change nothing). What
+//! gates the combat AI's steps is the conformance suite (`ai::conformance`),
+//! which compares readings over many seeds with Skyrim SE's
+//! (`plans/combat-ai.md`, "What counts as a regression").
 //!
 //! Needs Skyrim SE's data and a headless GPU adapter, like the other
 //! installed-asset tests.
@@ -55,13 +59,29 @@ impl Fight {
     /// out of the way and made a member of `friendly` (editor ids of
     /// factions whose members would otherwise go for the player).
     pub(crate) fn new(friendly: &[&str]) -> Fight {
+        Self::build(friendly, 0x5EED_F16B_7A11_0001, false)
+    }
+
+    /// As [`Fight::new`], from `seed`, with the SE probes' records loaded
+    /// too (`ai::fight_setup`: `VrmFight*`).
+    pub(crate) fn seeded(friendly: &[&str], seed: u64) -> Fight {
+        Self::build(friendly, seed, true)
+    }
+
+    fn build(friendly: &[&str], seed: u64, setup: bool) -> Fight {
         let data = vfs::locate_data_dir().unwrap();
-        let names: Vec<_> = esp::BASE_MASTERS.iter().map(|s| s.to_string()).collect();
+        let masters: Vec<_> = esp::BASE_MASTERS.iter().map(|s| s.to_string()).collect();
+        let mut names = masters.clone();
+        if setup {
+            let path = super::fight_setup::plugin(&data);
+            names.push(path.to_string_lossy().into_owned());
+        }
         let mut e = crate::stats::action_tests::headless_engine_plugins(&data, &names);
-        e.vfs = vfs::Vfs::new(&data, &names).into();
+        e.vfs = vfs::Vfs::new(&data, &masters).into();
         let cell = e.lo.find_editor_id(CELL).unwrap();
         e.enter_interior(cell, None).unwrap();
-        e.rng = 0x5EED_F16B_7A11_0001;
+        // xorshift needs a seed other than 0.
+        e.rng = seed.max(1);
         let origin = e.ref_position(ANCHOR).expect("the warehouse's marker");
         let away = e.nav.floor_below(origin + Vec3::new(900.0, 1350.0, 50.0));
         e.move_ref(PLAYER_REF, PLAYER_REF, away, Vec3::ZERO);
@@ -112,6 +132,99 @@ impl Fight {
         self.names.insert(id, label.into());
         self.order.push(id);
         id
+    }
+
+    /// An object of base `edid` lying at `x`, `y` from the origin, 10
+    /// above the floor.
+    pub(crate) fn put(&mut self, edid: &str, x: f32, y: f32) -> FormId {
+        let base = self.form(edid);
+        let id = self
+            .e
+            .create_ref_as(base, ANCHOR, false, false)
+            .unwrap_or_else(|| panic!("placing {edid}"));
+        let at = self.e.nav.floor_below(self.origin + Vec3::new(x, y, 50.0)) + Vec3::Z * 10.0;
+        self.e.move_ref(id, ANCHOR, at, Vec3::ZERO);
+        id
+    }
+
+    /// Distance between two references.
+    pub(crate) fn distance(&self, a: FormId, b: FormId) -> f32 {
+        match (self.e.ref_position(a), self.e.ref_position(b)) {
+            (Some(p), Some(q)) => p.distance(q),
+            _ => f32::INFINITY,
+        }
+    }
+
+    /// The weapon in `actor`'s hand.
+    pub(crate) fn weapon(&self, actor: FormId) -> Option<FormId> {
+        self.e
+            .inventories
+            .get(&actor)
+            .and_then(|inv| inv.weapon(&self.e.lo))
+    }
+
+    /// `SetDontMove(true)` or `SetRestrained(true)`.
+    pub(crate) fn hold(&mut self, actor: FormId, restrained: bool) {
+        let func = if restrained {
+            "setrestrained"
+        } else {
+            "setdontmove"
+        };
+        self.call(actor, "actor", func, &[Value::Bool(true)]);
+    }
+
+    pub(crate) fn remove_item(&mut self, actor: FormId, edid: &str, count: i32) {
+        let item = self.e.object_value(self.form(edid));
+        self.call(
+            actor,
+            "objectreference",
+            "removeitem",
+            &[item, Value::Int(count), Value::Bool(true)],
+        );
+    }
+
+    pub(crate) fn unequip(&mut self, actor: FormId, edid: &str) {
+        let item = self.e.object_value(self.form(edid));
+        self.call(
+            actor,
+            "actor",
+            "unequipitem",
+            &[item, Value::Bool(false), Value::Bool(true)],
+        );
+    }
+
+    /// `StopCombat` on each.
+    pub(crate) fn stop(&mut self, actors: &[FormId]) {
+        for &a in actors {
+            self.call(a, "actor", "stopcombat", &[]);
+        }
+    }
+
+    /// Runs until `done` holds (at most `secs`); whether it did.
+    pub(crate) fn run_until(&mut self, secs: f32, mut done: impl FnMut(&Fight) -> bool) -> bool {
+        let frames = (secs * FPS).round() as usize;
+        for _ in 0..frames {
+            if done(self) {
+                return true;
+            }
+            self.run(1.0 / FPS);
+        }
+        done(self)
+    }
+
+    /// The times of the blows `target` took from `by` (its `OnHit`s from
+    /// them, not by a spell), and whether each was a power attack.
+    pub(crate) fn blows(&self, target: &str, by: &str) -> Vec<(f32, bool)> {
+        let key = format!(" {target} hit");
+        let from = format!(" by {by} with ");
+        self.trace
+            .iter()
+            .filter(|l| l.contains(&key) && l.contains(&from))
+            .filter_map(|l| {
+                let t = l.split_whitespace().next()?.parse().ok()?;
+                Some((t, l.contains("+power")))
+            })
+            .collect()
     }
 
     pub(crate) fn add_item(&mut self, actor: FormId, edid: &str, count: i32) {
@@ -353,7 +466,8 @@ impl Fight {
     }
 
     /// Compares the trace with `src/ai/fight_traces/<name>.trace`, or writes
-    /// it there with `VRM_BLESS=1` set.
+    /// it there with `VRM_BLESS=1` set. A difference is reported, and fails
+    /// only with `VRM_STRICT=1`.
     pub(crate) fn check(&self, name: &str) {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src/ai/fight_traces")
@@ -375,7 +489,20 @@ impl Fight {
         }
         let was = std::fs::read_to_string(&path)
             .unwrap_or_else(|_| panic!("no snapshot {}: run with VRM_BLESS=1", path.display()));
-        if was != now {
+        if was != now && std::env::var_os("VRM_STRICT").is_none() {
+            let first = was
+                .lines()
+                .zip(now.lines())
+                .position(|(a, b)| a != b)
+                .unwrap_or(was.lines().count().min(now.lines().count()));
+            eprintln!(
+                "{name}: the trace moved from {} at line {} (VRM_BLESS=1 to take it):\n  was: {}\n  now: {}",
+                path.display(),
+                first + 1,
+                was.lines().nth(first).unwrap_or("(end)"),
+                now.lines().nth(first).unwrap_or("(end)"),
+            );
+        } else if was != now {
             let first = was
                 .lines()
                 .zip(now.lines())
@@ -394,10 +521,11 @@ impl Fight {
 
 #[cfg(test)]
 mod scenarios {
-    //! Today's combat AI, pinned (`plans/combat-ai.md` step 1): each
-    //! scenario's whole trace is a snapshot, so steps 2 and 3 (refactors)
-    //! must keep it, and later steps change it on purpose (blessing the new
-    //! one, `VRM_BLESS=1`). The assertions say what each scenario is about.
+    //! Today's combat AI, recorded (`plans/combat-ai.md` step 1): each
+    //! scenario's whole trace is a snapshot, reported when it moves (and
+    //! gating only under `VRM_STRICT=1`, for step 2, which changes nothing).
+    //! A step that changes behaviour blesses the new ones (`VRM_BLESS=1`).
+    //! The assertions say what each scenario is about.
     use super::*;
 
     /// Two one-handed bandits, 200 apart, for 20 s.
