@@ -66,6 +66,14 @@ fighting a held target:
   - With nothing carried and weapons on the floor from the start, the
     nearer one was taken 4.6 to 6.8 s into the fight; with a dagger in
     hand, a sword 300 off was left alone.
+  - autotest33 (`research/autotest33.md`, Rearm): there's no rearm delay
+    of its own. The sword taken by script at a swing, between swings, or
+    after our stagger, the dagger was out 0.064 to 0.068 s after the
+    loss. Unequipped but still carried, the sword itself was taken up
+    again in 0.21 to 0.97 s. Only the Disarm effect gives the 2.73 s
+    (2.727 to 2.747 again). `REARM_DELAY` stands for whatever the disarm
+    holds back (its stagger or something else, unread). Ours replaces
+    neither a script removal nor an unequip.
 - The shout's own spell (`VoiceDisarm1`) cast by script from 150 units did
   nothing at all.
 

@@ -3,9 +3,10 @@
 **Status: revised 2026-11-29.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
-(`src/ai/fight_harness.rs`). Step 0b's batch built (`test-mod
-autotest33`, waiting for the user's run). Next: 1b (the conformance
-suite). The first draft made steps 2 and 3 pure
+(`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
+`research/autotest33.md`): no rearm delay, only the disarm's hold; the
+chance to chain a swing tracks Offensive Mult; potions start at the
+bleedout line. Next: 1b (the conformance suite). The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
 "What counts as a regression".
 
@@ -259,7 +260,12 @@ one more case:
 - Sub-steps, each replacing that part of the cascade and gated by the
   conformance suite:
   - 3a. Melee: approach, maneuver, attack, power attack, bash. The swing
-    pause and power attack rate come from step 0b's swing probe.
+    pause and power attack rate come from step 0b's swing probe
+    (autotest33): after each swing, the next comes at once with a chance
+    close to Offensive Mult (6%, 23%, 57%, 78%, 95% at 0 to 1), else
+    after a pause that grows as Offensive Mult falls (under 0.4 s at
+    0.75, about 2 s at 0.25, often over 5 s at 0). Power attacks 2 to
+    4% of blows, not rising with Offensive Mult.
   - 3b. Guard and counter-bash, moving the decision out of `update_guards`.
   - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
@@ -305,10 +311,12 @@ one more case:
   `equip_weapons` stays for the loadout at spawn only.
 - What the readings must come out of (not a timer to fit): autotest30's
   rearm (2.75 to 2.79 s) and step 0's rearming-again and bow-and-blade
-  readings, through the mechanism step 0b's rearming probe finds. If the
-  stagger explains the 2.8 s, there is no rearm delay: the inventory is
-  re-checked at once on the loss and the equip waits for the fighter to
-  be free. autotest31:
+  readings. Step 0b (autotest33) found no rearm delay: a weapon lost any
+  other way is replaced within about two frames (0.064 s), and one
+  unequipped but carried taken up again in under 1 s. So the inventory
+  is re-checked on the loss, and the equip follows at once. Only the
+  Disarm effect holds it back about 2.7 s: what it holds with (its
+  stagger, or a hold of its own) needs a probe that reads the stagger. autotest31:
   2.73 to 2.87 s after a disarm mid-fight, with the opponent held or not;
   within 0.5 s (the draw included) when a fight starts with nothing in
   hand; an archer takes its sword when the opponent is within about 130
@@ -337,7 +345,11 @@ one more case:
 ### 7. Items: potions, scrolls, weapons on the floor
 
 - Potions and scrolls as inventory items; a `UseItem` action (drink, read)
-  through the graph; the restore timer from step 0.
+  through the graph; the restore timer from step 0. autotest33: a potion
+  on reaching bleedout (`fBleedoutDefault` 0.15), none above it down to
+  0.18 in 30 s; again every `fCombatItemRestoreTimer` while health is
+  below a line between 0.244 and 0.308. Whether healing spells share it
+  is open (autotest33's healer never cast).
 - Weapons lying nearby as inventory candidates, scored lower by their
   distance; a `PickUp` action that walks there over the navmesh and takes
   it (reusing the acquire code in `src/ai/acquire_flee.rs` where it fits).

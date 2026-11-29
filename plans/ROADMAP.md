@@ -2399,7 +2399,15 @@ readings are applied (see Done; autotest23 and autotest24's on
      taken five ways (Disarm, `UnequipItem`, `RemoveItem`, a stagger then
      `RemoveItem`, `RemoveItem` between swings); swing gaps binned at
      Offensive Mult 0 to 1 with keen controls; potions against the
-     Healing spell at six health fractions. Waiting for the user's run. The long swing gaps came
+     Healing spell at six health fractions. Run 2026-11-29
+     (`research/autotest33.md`): no rearm delay (a weapon lost any way
+     but Disarm replaced in 0.065 s; the disarm alone holds 2.73 s); the
+     chance to chain a swing tracks Offensive Mult (6% to 95%), pauses
+     longer as it falls, power attacks 2 to 4% at any; potions on
+     reaching bleedout (`fBleedoutDefault` 0.15), again every 3 s while
+     below about 0.25 to 0.3. Open: what the disarm holds with, and
+     whether healing spells share the potion rule (the healer never
+     cast). The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.
