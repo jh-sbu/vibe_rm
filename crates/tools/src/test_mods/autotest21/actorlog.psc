@@ -363,8 +363,47 @@ Event OnHit(ObjectReference akAggressor, Form akSource, Projectile akProjectile,
     CheckWatch()
 EndEvent
 
+; Added for autotest35: each combat state change after MarkTrail, with
+; whom it is against (E, X, D as MarkTrail names them, or the form id) and
+; the seconds from the mark.
+Bool TrailOn = false
+Float TrailFrom = 0.0
+String Trail = ""
+Actor TrailE
+Actor TrailX
+Actor TrailD
+
+Function MarkTrail(Actor e, Actor x, Actor d)
+    TrailE = e
+    TrailX = x
+    TrailD = d
+    Trail = ""
+    TrailFrom = Utility.GetCurrentRealTime()
+    TrailOn = true
+EndFunction
+
+String Function TrailWho(Actor a)
+    If a == None
+        return "none"
+    ElseIf a == TrailE
+        return "E"
+    ElseIf a == TrailX
+        return "X"
+    ElseIf a == TrailD
+        return "D"
+    EndIf
+    return IdOf(a)
+EndFunction
+
+String Function TrailLine()
+    return Trail
+EndFunction
+
 Event OnCombatStateChanged(Actor akTarget, Int aeCombatState)
     Add("combat" + aeCombatState)
+    If TrailOn
+        Trail += aeCombatState + "/" + TrailWho(akTarget) + "@" + Dec2(Utility.GetCurrentRealTime() - TrailFrom) + " "
+    EndIf
 EndEvent
 
 Event OnEnterBleedout()

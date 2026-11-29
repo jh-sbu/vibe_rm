@@ -340,8 +340,10 @@ const STAGGER_SPELL: u32 = 0xC38;
 // and a stronger stagger.
 const HEALER_MAGIC: u32 = 0xC40;
 const STAGGER_STRONG_SPELL: u32 = 0xC41;
+// Added for autotest35: a Red fighter with the actor logger.
+const RED_FIGHTER_LOGGED: u32 = 0xC42;
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xC42;
+const NEXT_OBJECT: u32 = 0xC43;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -1026,6 +1028,8 @@ const OWN: &[(&str, &str, u32)] = &[
     // Added for autotest34.
     ("HealerMagicBase", "ActorBase", HEALER_MAGIC),
     ("OurStaggerStrong", "Spell", STAGGER_STRONG_SPELL),
+    // Added for autotest35.
+    ("RedFighterLoggedBase", "ActorBase", RED_FIGHTER_LOGGED),
 ];
 
 /// The tests, in running order: every `String Function TestName()` of the
@@ -2270,6 +2274,15 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             spells: vec![v.id("Healing")?],
             combat_style: Some(v.id("csHumanMagic")?),
             ..npc(HEALER_MAGIC, "VrmAt21HealerMagic")
+        }
+        .record(),
+        // Added for autotest35: RedFighter with the actor logger.
+        Npc {
+            factions: vec![(own(RED), 0)],
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            ..npc(RED_FIGHTER_LOGGED, "VrmAt21RedFighterLogged")
         }
         .record(),
     ];

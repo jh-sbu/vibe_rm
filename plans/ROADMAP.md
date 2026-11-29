@@ -2422,6 +2422,15 @@ readings are applied (see Done; autotest23 and autotest24's on
      spells don't follow the potions' rule: they start at 0.22 or 0.16
      and stop at 0.20 to 0.51, and only casters with a magic style cast.
      Ours doesn't stagger on a disarm or read `bEquipOK`.
+   - `test-mod autotest35` (`plans/combat-ai.md` step 9, built 2026-11-29;
+     run instructions in `crates/tools/src/test_mods/autotest35.rs`), in
+     the cube: whether a side shares what it knows of an enemy. A Red Y
+     (assistance 0) and a Green E: alone at 460 and at 850 (is
+     autotest31's round 2 difference just distance?); a Red X fighting E;
+     X fighting an invisible, restrained E; X fighting a neutral D, an
+     invisible E 600 from Y (noise without knowledge); an invisible E
+     alone with Y (does invisibility hide it?). Y's combat states with
+     whom and when, from its own logger. Not run yet.
    - Open, found by the conformance suite (2026-11-29): a fight doesn't
      repeat exactly. Two runs of one seeded setup in one process (a keen
      swordsman of the setup plugin against a restrained NPC) agreed to
