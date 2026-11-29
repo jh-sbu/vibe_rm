@@ -1,15 +1,12 @@
-; The 5 × 5 test pens' helpers (`pens.rs`, `Batch { pens: Pens::Five }`):
-; the pens' markers by number (the form list Pens25, row-major from the
-; south-west, pen 12 in the middle under the booth), placing in a pen, the
-; player to the booth, objects placed and swept up in the pens.
-
-Int Function PenCount()
-    return 25
-EndFunction
+; The list batteries' helpers (`pens.rs`, `Batch { pens: Pens::Five }` or
+; `Pens::Cube`): the pens' markers by number (the form list PenList:
+; row-major from the south-west, layer by layer from the bottom in the
+; cube), placing in a pen, the player to the booth, objects placed and
+; swept up in the pens.
 
 ; Pen i's marker.
 ObjectReference Function Pen(Int i)
-    return Pens25.GetAt(i) as ObjectReference
+    return PenList.GetAt(i) as ObjectReference
 EndFunction
 
 ; An actor of base b placed in pen i, x / y from its centre.
@@ -20,7 +17,7 @@ Actor Function SpawnPen(ActorBase b, Int i, Float x, Float y)
 EndFunction
 
 Function GoPens()
-    Player.MoveTo(Pen25Booth, 0.0, 0.0, 10.0, true)
+    Player.MoveTo(PenListBooth, 0.0, 0.0, 10.0, true)
     Utility.Wait(4.0)
 EndFunction
 
@@ -31,10 +28,10 @@ ObjectReference Function PutPen(Form f, Int i, Float x, Float y, Float z)
     return o
 EndFunction
 
-; Deletes every reference of base f lying in the pens.
-Function SweepPens(Form f)
+; Deletes every reference of base f lying in the first n pens.
+Function SweepPens(Form f, Int n)
     Int i = 0
-    While i < 25
+    While i < n
         ObjectReference w = Game.FindClosestReferenceOfTypeFromRef(f, Pen(i), 700.0)
         Int n = 0
         While w != None && n < 10

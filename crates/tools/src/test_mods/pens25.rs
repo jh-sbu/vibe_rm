@@ -9,7 +9,7 @@
 //! pen and compared across them. The
 //! records and loggers are autotest21's ([`autotest21::build_batch`]),
 //! renamed `VrmPn25`; the helpers are autotest22's `base.psc`, autotest28's
-//! `helpers.psc` and `pens/helpers25.psc`. The player watches from the
+//! `helpers.psc` and `pens/helpers_list.psc`. The player watches from the
 //! booth throughout.
 //!
 //! Timings are each actor's own logger's (its events, as they come), not
@@ -61,7 +61,7 @@ use super::autotest21::{self, Batch, Pens};
 const SOURCES: &[(&str, &str)] = &[
     ("base", include_str!("autotest22/base.psc")),
     ("helpers", include_str!("autotest28/helpers.psc")),
-    ("pen helpers", include_str!("pens/helpers25.psc")),
+    ("pen helpers", include_str!("pens/helpers_list.psc")),
     ("trial", include_str!("pens25/trial.psc")),
 ];
 

@@ -211,8 +211,8 @@ String Function TestRearm()
         Gone(o[i])
         i += 1
     EndWhile
-    SweepPens(IronSword)
-    SweepPens(Dagger)
+    SweepPens(IronSword, 25)
+    SweepPens(Dagger, 25)
     return r
 EndFunction
 
@@ -290,6 +290,6 @@ String Function TestIsolation()
         EndIf
         i += 1
     EndWhile
-    SweepPens(IronSword)
+    SweepPens(IronSword, 25)
     return r
 EndFunction

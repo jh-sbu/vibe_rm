@@ -63,9 +63,14 @@ const TRIANGLE_FOUND: u16 = 0x800;
 /// Object ids of a battery: the cell, a heading marker at each pen's
 /// centre (`markers`, one a pen in a row), the booth's marker, the statics
 /// (`statics`, [`Ids::statics_count`] in a row) and the navmeshes
-/// (`navmeshes`, one a pen in a row); the grid's side.
+/// (`navmeshes`, one a pen in a row); the grid's side, and whether it is a
+/// cube.
 pub struct Ids {
     pub side: usize,
+    /// `side` layers of `side` × `side` pens, [`Ids::spacing`] apart in
+    /// height too, the booth in place of the middle layer's middle pen;
+    /// else one layer, the booth [`BOOTH_Z`] above its middle pen.
+    pub cube: bool,
     /// Distance between neighbouring pens' centres.
     pub spacing: f32,
     pub cell: u32,
@@ -78,7 +83,40 @@ pub struct Ids {
 impl Ids {
     /// Pens the battery holds.
     pub const fn pens(&self) -> usize {
-        self.side * self.side
+        if self.cube {
+            self.side * self.side * self.side - 1
+        } else {
+            self.side * self.side
+        }
+    }
+
+    /// Pen `i`'s centre: row-major from the south-west, layer by layer from
+    /// the bottom; the middle of the grid at the origin. In a cube the
+    /// middle slot is the booth's, so pens from there on take the next one.
+    pub fn centre(&self, i: usize) -> [f32; 3] {
+        let (n, mid) = (self.side, (self.side / 2) as f32);
+        let slot = if self.cube && i >= n * n * n / 2 {
+            i + 1
+        } else {
+            i
+        };
+        let col = (slot % n) as f32 - mid;
+        let row = (slot / n % n) as f32 - mid;
+        let layer = if self.cube {
+            (slot / (n * n)) as f32 - mid
+        } else {
+            0.0
+        };
+        [col * self.spacing, row * self.spacing, layer * self.spacing]
+    }
+
+    /// The booth's centre: the cube's middle, or above the middle pen.
+    pub fn booth(&self) -> [f32; 3] {
+        if self.cube {
+            [0.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, BOOTH_Z]
+        }
     }
 
     /// Statics the battery places: five per pen, six for the booth.
@@ -93,20 +131,6 @@ pub struct Battery {
     pub cell: RecordBuilder,
     pub children: Node,
     pub navi: RecordBuilder,
-}
-
-/// Pen `i`'s centre in a grid `side` across, `spacing` apart: row-major
-/// from the south-west, the middle one at the origin.
-pub fn centre(side: usize, spacing: f32, i: usize) -> [f32; 3] {
-    let mid = (side / 2) as f32;
-    let col = (i % side) as f32 - mid;
-    let row = (i / side) as f32 - mid;
-    [col * spacing, row * spacing, 0.0]
-}
-
-/// The booth's centre: above the middle pen.
-pub fn booth() -> [f32; 3] {
-    [0.0, 0.0, BOOTH_Z]
 }
 
 /// A reference's `DATA`: position, then rotation (radians) about x, y, z.
@@ -266,18 +290,17 @@ pub fn build(lo: &LoadOrder, ids: &Ids, edid: &str, name: &str) -> Result<Batter
             .form(b"NAME", heading)
             .field(b"DATA", &data(pos, [0.0; 3]))
     };
-    let side = ids.side;
-    ensure!(side % 2 == 1, "the booth is above a middle pen");
+    ensure!(ids.side % 2 == 1, "the booth is at a middle pen");
     let mut persistent: Vec<RecordBuilder> = (0..ids.pens())
-        .map(|i| marker(ids.markers + i as u32, centre(side, ids.spacing, i)))
+        .map(|i| marker(ids.markers + i as u32, ids.centre(i)))
         .collect();
-    persistent.push(marker(ids.booth, booth()));
+    persistent.push(marker(ids.booth, ids.booth()));
 
     let mut pieces = Vec::new();
     for i in 0..ids.pens() {
-        pieces.extend(box_pieces(centre(side, ids.spacing, i), true, false));
+        pieces.extend(box_pieces(ids.centre(i), true, false));
     }
-    pieces.extend(box_pieces(booth(), true, true));
+    pieces.extend(box_pieces(ids.booth(), true, true));
     ensure!(pieces.len() as u32 == ids.statics_count());
     let mut temporary: Vec<RecordBuilder> = pieces
         .into_iter()
@@ -298,7 +321,7 @@ pub fn build(lo: &LoadOrder, ids: &Ids, edid: &str, name: &str) -> Result<Batter
     let mut navi = RecordBuilder::new(b"NAVI", NAVI).u32(b"NVER", 12);
     for i in 0..ids.pens() {
         let id = own(ids.navmeshes + i as u32);
-        let at = centre(side, ids.spacing, i);
+        let at = ids.centre(i);
         temporary.push(
             RecordBuilder::new(b"NAVM", id).field(b"NVNM", &nvnm(cell_id, at, NAV_HALF, NAV_QUADS)),
         );
@@ -339,7 +362,7 @@ mod tests {
     #[test]
     fn a_pen_navmesh_parses_and_its_triangles_join_as_vanilla_ones_do() {
         let cell = FormId(0x0100_0A31);
-        let at = centre(3, SPACING, 2);
+        let at = ids(3, SPACING, false).centre(2);
         let data = nvnm(cell, at, NAV_HALF, NAV_QUADS);
         let mesh = NavMesh::parse(&data, |f| f).expect("parses");
         mesh.validate().unwrap();
@@ -392,23 +415,48 @@ mod tests {
         assert_eq!(&e[45..49], &0x0100_0A31u32.to_le_bytes());
     }
 
+    fn ids(side: usize, spacing: f32, cube: bool) -> Ids {
+        Ids {
+            side,
+            cube,
+            spacing,
+            cell: 0,
+            markers: 0,
+            booth: 0,
+            statics: 0,
+            navmeshes: 0,
+        }
+    }
+
     #[test]
     fn pens_are_far_apart_and_the_booth_near_them_all() {
-        for (side, spacing, reach) in [(3, SPACING, 2300.0), (5, WIDE_SPACING, 10_000.0)] {
-            for i in 0..side * side {
+        for (ids, reach) in [
+            (ids(3, SPACING, false), 2300.0),
+            (ids(5, WIDE_SPACING, false), 10_000.0),
+            (ids(3, WIDE_SPACING, true), 6100.0),
+        ] {
+            let dist = |a: [f32; 3], b: [f32; 3]| {
+                (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
+            };
+            for i in 0..ids.pens() {
                 for j in 0..i {
-                    let (a, b) = (centre(side, spacing, i), centre(side, spacing, j));
-                    let d = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt();
-                    assert!(d >= spacing - 0.1);
+                    assert!(dist(ids.centre(i), ids.centre(j)) >= ids.spacing - 0.1);
                 }
-                let (a, b) = (centre(side, spacing, i), booth());
-                let d = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt();
+                let d = dist(ids.centre(i), ids.booth());
                 assert!(
-                    d < reach,
-                    "pen {i} of {side} × {side} is {d} from the booth"
+                    d >= ids.spacing.min(BOOTH_Z) - 0.1,
+                    "pen {i} is at the booth"
                 );
+                assert!(d < reach, "pen {i} of {} is {d} from the booth", ids.pens());
             }
-            assert_eq!(centre(side, spacing, side * side / 2), [0.0, 0.0, 0.0]);
         }
+        assert_eq!(ids(5, WIDE_SPACING, false).centre(12), [0.0, 0.0, 0.0]);
+        // The cube's 26 pens: the booth's slot (13) skipped.
+        let cube = ids(3, WIDE_SPACING, true);
+        assert_eq!(cube.pens(), 26);
+        assert_eq!(cube.centre(12), [-3500.0, 0.0, 0.0]);
+        assert_eq!(cube.centre(13), [3500.0, 0.0, 0.0]);
+        assert_eq!(cube.centre(0), [-3500.0, -3500.0, -3500.0]);
+        assert_eq!(cube.centre(25), [3500.0, 3500.0, 3500.0]);
     }
 }

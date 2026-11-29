@@ -109,9 +109,14 @@ pub(super) enum Pens {
     /// and `PenBooth` in the booth. autotest29 on.
     Three,
     /// 25 (`VrmAt21Pens25`), [`pens::WIDE_SPACING`] apart: the markers in
-    /// the form list `Pens25`, row-major from the south-west, and
-    /// `Pen25Booth` in the booth. `test-mod pens25` on.
+    /// the form list `PenList`, row-major from the south-west, and
+    /// `PenListBooth` in the booth. `test-mod pens25` on.
     Five,
+    /// 26 in a 3 × 3 × 3 cube (`VrmAt21Pens3D`), [`pens::WIDE_SPACING`]
+    /// apart every way, the booth in the middle slot: the markers in
+    /// `PenList` (layer by layer from the bottom, the booth's slot
+    /// skipped), `PenListBooth` in the booth. `test-mod pens3d` on.
+    Cube,
 }
 
 pub(super) const AUTOTEST21: Batch = Batch {
@@ -274,6 +279,7 @@ const SWING_TIMID: u32 = 0xA8E;
 const SWING_KEEN: u32 = 0xA8F;
 const PEN_IDS: pens::Ids = pens::Ids {
     side: 3,
+    cube: false,
     spacing: pens::SPACING,
     cell: PENS_CELL,
     markers: PEN_MARKERS,
@@ -290,6 +296,7 @@ const PEN25_STATICS: u32 = 0xAB0; // PEN25_IDS.statics_count(): 131
 const PEN25_NAVMESHES: u32 = 0xB40; // 25
 const PEN25_IDS: pens::Ids = pens::Ids {
     side: 5,
+    cube: false,
     spacing: pens::WIDE_SPACING,
     cell: PENS25_CELL,
     markers: PEN25_MARKERS,
@@ -299,8 +306,27 @@ const PEN25_IDS: pens::Ids = pens::Ids {
 };
 const _: () = assert!(PEN25_STATICS + PEN25_IDS.statics_count() <= PEN25_NAVMESHES);
 const _: () = assert!(PEN_STATICS + PEN_IDS.statics_count() <= PEN_NAVMESHES);
+// Added for test-mod pens3d: a 3 × 3 × 3 cube, the booth in its middle.
+const PENS3D_CELL: u32 = 0xB60;
+const PEN3D_MARKERS: u32 = 0xB61; // 26
+const PEN3D_BOOTH: u32 = 0xB7B;
+const PEN3D_LIST: u32 = 0xB7C;
+const PEN3D_STATICS: u32 = 0xB80; // PEN3D_IDS.statics_count(): 136
+const PEN3D_NAVMESHES: u32 = 0xC10; // 26
+const PEN3D_IDS: pens::Ids = pens::Ids {
+    side: 3,
+    cube: true,
+    spacing: pens::WIDE_SPACING,
+    cell: PENS3D_CELL,
+    markers: PEN3D_MARKERS,
+    booth: PEN3D_BOOTH,
+    statics: PEN3D_STATICS,
+    navmeshes: PEN3D_NAVMESHES,
+};
+const _: () = assert!(PEN3D_STATICS + PEN3D_IDS.statics_count() <= PEN3D_NAVMESHES);
+const _: () = assert!(PEN3D_MARKERS + PEN3D_IDS.pens() as u32 <= PEN3D_BOOTH);
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xB60;
+const NEXT_OBJECT: u32 = 0xC30;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -833,12 +859,11 @@ const PEN_OWN: &[(&str, &str, u32)] = &[
     ("PenBooth", "ObjectReference", PEN_BOOTH),
 ];
 
-/// The 5 × 5 pens' list of markers and booth, given only with
-/// [`Pens::Five`].
-const PEN25_OWN: &[(&str, &str, u32)] = &[
-    ("Pens25", "FormList", PEN25_LIST),
-    ("Pen25Booth", "ObjectReference", PEN25_BOOTH),
-];
+/// The list batteries' markers and booth ([`Pens::Five`], [`Pens::Cube`]):
+/// the properties, and each battery's ids for them.
+const LIST_PENS: &[(&str, &str)] = &[("PenList", "FormList"), ("PenListBooth", "ObjectReference")];
+const PEN25_OWN: &[u32] = &[PEN25_LIST, PEN25_BOOTH];
+const PEN3D_OWN: &[u32] = &[PEN3D_LIST, PEN3D_BOOTH];
 
 /// The weathers whose transitions are timed, with their trans deltas: the
 /// game's are 125 but for a few (DA02's 82, the Blue Palace fogs' 61).
@@ -1005,7 +1030,10 @@ fn header(batch: &Batch) -> String {
     for (name, ty, _) in VANILLA {
         s += &format!("{ty} Property {name} Auto\n");
     }
-    for (name, ty, _) in OWN.iter().chain(PEN_OWN).chain(PEN25_OWN) {
+    for (name, ty, _) in OWN.iter().chain(PEN_OWN) {
+        s += &format!("{ty} Property {name} Auto\n");
+    }
+    for (name, ty) in LIST_PENS {
         s += &format!("{ty} Property {name} Auto\n");
     }
     for p in PROBE_LIST {
@@ -1486,12 +1514,18 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
     for (name, _, id) in OWN {
         properties.push((name.to_string(), object(own(*id))));
     }
-    let pen_own = match batch.pens {
+    let listed = match batch.pens {
         Pens::None => &[][..],
-        Pens::Three => PEN_OWN,
+        Pens::Three => {
+            for (name, _, id) in PEN_OWN {
+                properties.push((name.to_string(), object(own(*id))));
+            }
+            &[][..]
+        }
         Pens::Five => PEN25_OWN,
+        Pens::Cube => PEN3D_OWN,
     };
-    for (name, _, id) in pen_own {
+    for ((name, _), id) in LIST_PENS.iter().zip(listed) {
         properties.push((name.to_string(), object(own(*id))));
     }
     for (k, (w, delta)) in weathers(lo)?.into_iter().enumerate() {
@@ -1717,11 +1751,16 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             &REMOTE.iter().map(|e| v.id(e)).collect::<Result<Vec<_>>>()?,
         ),
     ];
-    if batch.pens == Pens::Five {
-        let markers: Vec<FormId> = (0..PEN25_IDS.pens() as u32)
-            .map(|k| own(PEN25_MARKERS + k))
+    let listed = match batch.pens {
+        Pens::Five => Some((&PEN25_IDS, PEN25_LIST, "VrmAt21Pens25")),
+        Pens::Cube => Some((&PEN3D_IDS, PEN3D_LIST, "VrmAt21Pens3D")),
+        _ => None,
+    };
+    if let Some((ids, list, edid)) = listed {
+        let markers: Vec<FormId> = (0..ids.pens() as u32)
+            .map(|k| own(ids.markers + k))
             .collect();
-        lists.push(form_list(PEN25_LIST, "VrmAt21Pens25", &markers));
+        lists.push(form_list(list, edid, &markers));
     }
     let keywords = vec![records::keyword(LINK_KEYWORD, "VrmAt21LinkKeyword")];
     let outfits = vec![
@@ -2538,6 +2577,7 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
         Pens::None => None,
         Pens::Three => Some((&PEN_IDS, "VrmAt21Pens")),
         Pens::Five => Some((&PEN25_IDS, "VrmAt21Pens25")),
+        Pens::Cube => Some((&PEN3D_IDS, "VrmAt21Pens3D")),
     };
     if let Some((ids, edid)) = battery {
         let battery = pens::build(lo, ids, edid, "vibe_rm Test Pens")?;
@@ -2685,7 +2725,10 @@ pub(super) fn check_batch(batch: &Batch) {
         for (i, (name, ty, _)) in VANILLA.iter().enumerate() {
             properties.push((name.to_string(), form(0x1000 + i as u32, ty)));
         }
-        for (name, ty, object_id) in OWN.iter().chain(PEN_OWN).chain(PEN25_OWN) {
+        for (name, ty, object_id) in OWN.iter().chain(PEN_OWN) {
+            properties.push((name.to_string(), form(own(*object_id).0, ty)));
+        }
+        for ((name, ty), object_id) in LIST_PENS.iter().zip(PEN3D_OWN) {
             properties.push((name.to_string(), form(own(*object_id).0, ty)));
         }
         for name in ["DeltaA", "DeltaB", "DeltaC"] {
