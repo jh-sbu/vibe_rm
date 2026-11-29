@@ -2388,7 +2388,10 @@ readings are applied (see Done; autotest23 and autotest24's on
      `fSneakMaxDistance`, 2500, pen to pen): isolated, no watcher stirred.
      The four corners (9960 from the player) didn't fight at all; out to
      7903 every pen did, rearm and swings as before. Use the 21 non-corner
-     pens. The occasional long swing gaps stayed (13 of 21 pens, any
+     pens, or the cube if it works: `test-mod pens3d` (built 2026-11-29)
+     puts 26 pens in a 3 × 3 × 3 cube 3500 apart every way, the booth in
+     the middle slot, every pen within about 6060; the same tests, waiting
+     for the user's run. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.
    - SE, open: actors about 10,000 from the player in a loaded interior
      don't fight (pens25 run 2; 7903 off they do). Ours runs every loaded

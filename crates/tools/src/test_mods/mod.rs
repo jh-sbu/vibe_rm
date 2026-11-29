@@ -69,6 +69,7 @@ mod firstperson;
 mod loadscreens;
 mod pens;
 mod pens25;
+mod pens3d;
 mod pex;
 mod places;
 mod ragdolls;
@@ -116,6 +117,7 @@ pub const NAMES: &[&str] = &[
     "autotest31",
     "autotest32",
     "pens25",
+    "pens3d",
     "explosions",
     "dualcast",
     "crafting1",
@@ -187,6 +189,7 @@ pub fn build(name: &str, lo: &LoadOrder) -> Result<TestMod> {
         "autotest31" => autotest31::build(lo),
         "autotest32" => autotest32::build(lo),
         "pens25" => pens25::build(lo),
+        "pens3d" => pens3d::build(lo),
         "explosions" => explosions::build(lo),
         "dualcast" => dualcast::build(lo),
         "loadscreens" => Ok(TestMod {
