@@ -2371,8 +2371,14 @@ readings are applied (see Done; autotest23 and autotest24's on
      replaces spawn-only loadouts, the `REARM_DELAY` stopgap and the spell
      pick in `update_combat_spells`. Step 0 is done
      (`research/combat-ai.md`, `research/autotest31.md`); step 1 too
-     (`src/ai/fight_harness.rs`, traces in `src/ai/fight_traces/`); step
-     2 (the blackboard) is next.
+     (`src/ai/fight_harness.rs`, traces in `src/ai/fight_traces/`).
+     Revised 2026-11-29: SE's readings, not our current traces, are the
+     reference. A conformance suite over many seeds (step 1b) gates the
+     steps; the snapshots only report diffs. Probes that tell candidate
+     mechanisms apart (step 0b: rearming against a stagger, swing pauses by
+     Offensive Mult, potions against heals) come before the decision layer.
+     A 5 × 5 pens trial (`test-mod pens25`) comes first, to run them
+     faster.
    - Found by the fight harness, fixed 2026-11-28: an attack the graph
      refused while the draw's end still played marked the fighter
      sheathed, and drawing again restarted the draw, every 10 frames. Now

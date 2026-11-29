@@ -1,10 +1,12 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: step 0 done** (2026-11-28): `research/combat-ai.md`, and
-`test-mod autotest31` run in SE (`research/autotest31.md`). Its swing
-timing was a test fault and needs a rerun before step 4. Step 1 done
-(2026-11-28): `src/ai/fight_harness.rs`, its traces in
-`src/ai/fight_traces/`. Steps 2 on not started.
+**Status: revised 2026-11-29.** Step 0 done (`research/combat-ai.md`;
+autotest31 and 32 run in SE: `research/autotest31.md`,
+`research/autotest32.md`). Step 1's harness done
+(`src/ai/fight_harness.rs`). Next: 0b (probes that tell mechanisms apart)
+and 1b (the conformance suite). The first draft made steps 2 and 3 pure
+refactors held to byte-identical harness traces; that was dropped, see
+"What counts as a regression".
 
 Today's combat AI chooses what to do through a fixed list of checks, run
 every frame, with timers tuned by hand. It has no step where a fighter weighs
@@ -14,6 +16,13 @@ example. This plan replaces that layer with one where fighters score what
 they could do and use, re-check on general timers, and act through their
 animation graphs. Timings should then come from a few shared parameters and
 the animations, not one constant per reading.
+
+The point is the mechanism, not the numbers. A reading such as "armed
+again 2.8 s after a disarm" is what SE's decision-making produced in one
+situation; it is not a rule to copy. The work here is to find decision
+rules that, run in our engine, produce the readings, and to prefer the
+rules that explain several readings at once. A number fitted to one
+reading is a failure of that, even when it makes the reading agree.
 
 ## Where things stand
 
@@ -113,13 +122,26 @@ them as candidates.
   one reading, or be read from the data. A constant that fits only one
   reading is a sign the structure is wrong: record it in
   `known_ambiguities/` as a stopgap, as `REARM_DELAY` is now.
-- Steps 1 to 3 are refactors: every existing test passes unchanged and the
-  fight harness (step 1) gives the same results.
+- **What counts as a regression** (replaces the first draft's "steps 1
+  to 3 are refactors with identical traces"): the reference is Skyrim
+  SE's readings, not our current behaviour, which they show is wrong in
+  several places. A step must not make a conformance check (step 1b)
+  that passed fail, and should make the checks it targets pass. It is
+  free to change the order of decisions, random draws and frame-exact
+  timing. The fight harness's trace snapshots are a diagnostic: a diff
+  shows what moved, and is re-blessed with the step's commit, saying why.
+  They never gate a step.
+- **Mechanisms before fits.** When a reading could come from more than one
+  rule (a delay of its own, an animation's length, a re-check on an event,
+  a chance per decision), an SE probe that tells them apart comes before
+  the implementation (step 0b and its successors).
 - New saved state goes in optional `FGHT` fields (or a new optional section)
   with a legacy default, a continuity test and a legacy-load test.
 - SE probes are built as checkpointed `autotest21::Batch` batches in the
-  pens, with report pages of about 20 lines. They don't hold a step back:
-  a step ships with its choice recorded and the probe queued.
+  pens, with report pages of about 20 lines. A probe that only adds
+  another case doesn't hold a step back: the step ships with its choice
+  recorded and the probe queued. One that decides between candidate
+  mechanisms the step depends on comes first.
 - `cargo fmt` before each commit; a ROADMAP update when a step lands.
 
 ## Steps
@@ -152,6 +174,28 @@ each sub-step is one commit.
   - **Swing timing**: a fighter's attack event to its next, at offensive
     0.25 and 1, to compare with `SWING_TIME` and the cooldown ranges.
 
+### 0b. Probes that tell mechanisms apart
+
+A batch (the 5 × 5 pens if `test-mod pens25` shows they work, else the
+3 × 3), each probe built to separate candidate rules rather than to time
+one more case:
+
+- **Rearming**: the 2.8 s after a disarm may be the disarm's stagger
+  (CommonLibSSE-NG declares the effect a `StaggerEffect`) and its recovery
+  followed by an equip as soon as the fighter is free, given the 0.5 s
+  seen when a fight starts with nothing in hand. Compare, each fighting on
+  with a dagger carried: disarmed; the sword taken by script
+  (`UnequipItem`, `RemoveItem`) with no stagger; staggered by a script
+  spell first, then the sword taken; disarmed while restrained. An equip
+  within about 0.5 s of the script removal says no rearm delay exists.
+- **Swing pauses**: whether the pause is a chance to chain one swing into
+  the next (gaps at one swing's length, about 1.08 s, plus a long tail),
+  or a drawn delay (gaps spread out). Offensive Mult 0, 0.25, 0.5, 0.75
+  and 1, more pens and longer runs, the gaps' distribution reported.
+- **Restore**: potions and healing spells side by side at the same health
+  fractions (0.30, 0.22, 0.18, 0.15), to see whether one rule starts and
+  stops both.
+
 ### 1. A fight harness (tests)
 
 - A headless test helper that sets up two or more actors from synthetic
@@ -161,8 +205,7 @@ each sub-step is one commit.
 - Pin today's behaviour with it: melee duel, archer against a closing
   fighter, caster out of magicka, the Vigilant healing at 20%, a fighter
   fleeing below its confidence, a disarmed fighter with and without a
-  dagger. These become the refactor checks for steps 2 and 3, and the
-  baseline the later steps change on purpose.
+  dagger.
 - Done: vanilla actors (their races' attack data, combat styles and
   graphs) in the empty `WarehouseFurniture`, the player in their factions
   and out of the way, the whole frame (`Engine::update`) at 30 frames a
@@ -175,28 +218,50 @@ each sub-step is one commit.
   exactly. Run: `cargo test --bin vibe_rm fight_harness --
   --include-ignored`.
 
-### 2. Blackboard (refactor)
+### 1b. The conformance suite (tests)
+
+- Scenarios that mirror the SE probes' setups (the same kinds of fighter,
+  distances, holds and styles as the autotests; test records of ours
+  where the probes used ours), each run over many seeds, its readings
+  compared with SE's as distributions or ranges: rearm times, swing gaps
+  and pauses by Offensive Mult, power attack rates, the Vigilant's heal
+  line and its stop, potions, switching between bow and blade, floor
+  pickups, retargeting, fleeing. Each check cites the research note and
+  reading it comes from, and its tolerance and why.
+- Checks today's engine fails are kept, marked as known failures with the
+  step meant to fix them, so the suite shows progress and a check that
+  starts passing is noticed.
+- The snapshot comparison becomes a report, not a failure: `check` prints
+  the first differing line and passes, unless asked to fail
+  (`VRM_STRICT=1`, for a change meant to change nothing).
+
+### 2. Blackboard
 
 - `ai::combat::Blackboard`, built once a frame for each fighter: distance and
   direction to the target, whether it's guarding or mid-swing, a clear shot,
   incoming spells, health/stamina/magicka fractions, bash options in reach,
-  held or restrained.
+  held or restrained, staggered or recovering.
 - Removes the fields the engine writes onto `Combat` each frame
-  (`target_guarding`, `bash`, `clear_shot`, `counter`). No change in
-  behaviour.
+  (`target_guarding`, `bash`, `clear_shot`, `counter`). This step alone is
+  a real refactor: it moves facts, decides nothing differently, and is
+  checked with `VRM_STRICT=1`.
 
-### 3. Actions and a selector (refactor)
+### 3. Actions and a selector
 
 - `ai::combat::action`: an `Action` trait (or enum) with `applies`,
   `score`, `start`, `step` (returns graph events) and `done`, and a selector
-  that reproduces `combat_step`'s order exactly, as fixed priorities.
-- Sub-steps:
-  - 3a. Melee: approach, maneuver, attack, power attack, bash.
+  that runs the best-scoring action that applies, keeping a running one
+  until it ends or a more urgent one outranks it. It doesn't reproduce
+  `combat_step`'s order: where the cascade's order was a guess, the scores
+  are designed from the readings and step 0b's mechanisms.
+- Sub-steps, each replacing that part of the cascade and gated by the
+  conformance suite:
+  - 3a. Melee: approach, maneuver, attack, power attack, bash. The swing
+    pause and power attack rate come from step 0b's swing probe.
   - 3b. Guard and counter-bash, moving the decision out of `update_guards`.
   - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
     `update_combat_shouts` (the threat ratio stays in `threat.rs`).
-- No change in behaviour: the harness traces match step 1's.
 
 ### 4. Durations from the graph
 
@@ -207,10 +272,10 @@ each sub-step is one commit.
   the vanilla behaviour graphs (game assets): candidates are the attack
   state's exit and the events around `HitFrame`. Record the choice in
   `known_ambiguities/combat-movement.md`.
-- Remove `SWING_TIME`. Fit the remaining cooldown again to step 0's swing
-  timing and the existing readings, and update the notes. autotest31's
+- Remove `SWING_TIME`. What's left of the cooldown is step 3a's pause,
+  checked against the swing readings, and update the notes. autotest31's
   swing timing was a fault (`IsAttacking` holds across chained swings);
-  autotest32 (`research/autotest32.md`) reran it. Fit to it:
+  autotest32 (`research/autotest32.md`) reran it. The readings to check against:
   - A swing is 1.06 to 1.11 s start to start (an iron sword, a level 1
     swordsman); `HitFrame` comes once a swing, `attackStop` only when the
     attacker leaves the attack state (after a chain, or a swing with a
@@ -236,8 +301,12 @@ each sub-step is one commit.
 - Remove `update_rearming` and `REARM_DELAY`; the cached `bow`,
   `weapon_reach` and `hands` follow from what the inventory has put in hand.
   `equip_weapons` stays for the loadout at spawn only.
-- Fit the timer to autotest30's rearm (2.75 to 2.79 s) and step 0's
-  rearming-again and bow-and-blade readings together. autotest31:
+- What the readings must come out of (not a timer to fit): autotest30's
+  rearm (2.75 to 2.79 s) and step 0's rearming-again and bow-and-blade
+  readings, through the mechanism step 0b's rearming probe finds. If the
+  stagger explains the 2.8 s, there is no rearm delay: the inventory is
+  re-checked at once on the loss and the equip waits for the fighter to
+  be free. autotest31:
   2.73 to 2.87 s after a disarm mid-fight, with the opponent held or not;
   within 0.5 s (the draw included) when a fight starts with nothing in
   hand; an archer takes its sword when the opponent is within about 130
@@ -260,7 +329,7 @@ each sub-step is one commit.
     the fight when not already in effect.
   - 6c. Paralyze, Stagger, Disarm, Invisibility, TargetEffect, Script.
 - Staves become inventory items using the same casters.
-- Fit to the open Vigilant readings (a heal in bleedout once in three; the
+- Check against the open Vigilant readings (a heal in bleedout once in three; the
   first heal not at once below the line) as far as they go.
 
 ### 7. Items: potions, scrolls, weapons on the floor
@@ -270,7 +339,7 @@ each sub-step is one commit.
 - Weapons lying nearby as inventory candidates, scored lower by their
   distance; a `PickUp` action that walks there over the navmesh and takes
   it (reusing the acquire code in `src/ai/acquire_flee.rs` where it fits).
-- Fit to autotest30's pickup (11 to 27 s with no weapon carried) and step
+- Check against autotest30's pickup (11 to 27 s with no weapon carried) and step
   0's floor-weapon readings. autotest31: the nearer of a sword and a
   dagger (100 against 500 off), whichever it was, 4.6 to 6.8 s into the
   fight; no pickup with a dagger in hand and a sword 300 off. Potions:
@@ -290,7 +359,7 @@ each sub-step is one commit.
   finds" (`known_ambiguities/magic.md`) should come out of the scoring;
   commanded actors and followers keep their own rules
   (`combat-assistance.md`, `followers.md`).
-- Fit to step 0's retargeting readings. autotest31: ten hits from
+- Check against step 0's retargeting readings. autotest31: ten hits from
   another enemy 500 off didn't make a fighter switch in 30 s; with its
   target gone, it took the other enemy, one only by being in combat with
   it, within about 1 s.
@@ -303,7 +372,7 @@ each sub-step is one commit.
 - Moves `fight_to_join` and the search out of the single fighter.
 - Saves: groups as a new optional section, rebuilt from the members' fights
   if missing.
-- Fit to step 0's shared-knowledge readings (autotest31: in the open no
+- Check against step 0's shared-knowledge readings (autotest31: in the open no
   sooner; with an ally fighting, straight to combat rather than searching
   first; through a wall, one of two searched after 20.6 s) and keep `combat-fleeing.md`
   and `combat-assistance.md` agreeing.
@@ -326,15 +395,16 @@ each sub-step is one commit.
 
 ## Order and dependencies
 
-0 can run in parallel with 1 to 3. 1 comes before 2 and 3. 4 needs 3. 5
-needs 3 and 4. 6 and 7 need 5. 8 needs 3; 9 needs 8. 10 needs 3. 11 last.
+0 can run in parallel with 1 to 3. 1b comes before 2 and 3; 0b before 3a
+and 5. 4 needs 3. 5 needs 3 and 4. 6 and 7 need 5. 8 needs 3; 9 needs 8. 10 needs 3. 11 last.
 Steps 0 to 5 settle the disarm question; 6 and 7 the Vigilant's.
 
 ## Risks
 
-- Regressions against about 30 batches of readings. Step 1's harness and
-  the existing tests are the safeguard; steps 2 and 3 must not change a
-  trace.
+- Regressions against about 30 batches of readings. The conformance
+  suite (step 1b) and the existing tests are the safeguard. The suite only
+  covers what it mirrors, so a reading without a check can drift: each
+  step adds checks for the readings it touches.
 - The fitted timers may not generalise. That is the test of the design:
   if a single inventory timer can't explain both rearming and switching,
   the structure needs revising, not another constant.
