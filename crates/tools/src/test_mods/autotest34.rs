@@ -78,6 +78,9 @@
 //! and followed by a save. After a crash, load the newest save, open the
 //! console at once and `set VrmAt34SkipTest to <n>` to step past test n
 //! (see the module doc of `test_mods`). Read with `vrm-tool test-results`.
+//!
+//! Run in Skyrim SE on 2026-11-29: the readings, and how ours compares, are
+//! in `research/autotest34.md`.
 
 use anyhow::Result;
 use esp::LoadOrder;

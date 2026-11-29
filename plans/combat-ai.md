@@ -335,7 +335,16 @@ one more case:
   unequipped but carried taken up again in under 1 s. So the inventory
   is re-checked on the loss, and the equip follows at once. Only the
   Disarm effect holds it back about 2.7 s: what it holds with (its
-  stagger, or a hold of its own) needs a probe that reads the stagger. autotest31:
+  stagger, or a hold of its own) needs a probe that reads the stagger.
+  autotest34 (`research/autotest34.md`) answered: the disarm is a
+  magnitude-1 stagger that drops the weapon, and does nothing where
+  `bNoStagger` is set. A stagger clears the graph's `bEquipOK` until it
+  ends, and the equip waits for it. So this step drops `REARM_DELAY`
+  entirely: Disarm staggers (step 6c's Disarm caster), the inventory is
+  re-checked on the loss, and the equip waits on `bEquipOK`. Also from
+  it: a weapon taken in a stagger's first moments cuts the stagger short
+  (0.3 to 0.4 s), and after a stagger a lost weapon is replaced in 0.19
+  to 0.40 s. autotest31:
   2.73 to 2.87 s after a disarm mid-fight, with the opponent held or not;
   within 0.5 s (the draw included) when a fight starts with nothing in
   hand; an archer takes its sword when the opponent is within about 130
@@ -353,7 +362,12 @@ one more case:
   weapons:
   - 6a. Offensive, Restore and Ward: move `update_combat_spells`'s pick
     here. Its heal-below-20%, stop-near-25% rule (`npc-healing.md`) stays
-    as Restore's rule.
+    as Restore's rule. autotest34: Restore is not the potions' rule. A
+    level 1 healer of `csHumanMagic` started at 0.22 and below, the
+    Vigilant at 0.16 and below, 2.4 to 21.7 s in with no blows coming,
+    stopping anywhere from 0.20 to 0.51. A caster casts only with a
+    combat style with magic (autotest33's had none and never cast). What
+    sets the start and stop needs more readings.
   - 6b. Summon, Reanimate, BoundItem, Cloak, Light: cast before or during
     the fight when not already in effect.
   - 6c. Paralyze, Stagger, Disarm, Invisibility, TargetEffect, Script.

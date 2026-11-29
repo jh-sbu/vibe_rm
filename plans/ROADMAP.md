@@ -2414,8 +2414,14 @@ readings are applied (see Done; autotest23 and autotest24's on
      graph (`IsStaggering`, `bEquipOK`, `staggerStart`/`Stop`), Disarm
      between swings, with no weapon left, and with `bNoStagger`; potions,
      a level 1 healer of `csHumanMagic` and the Vigilant at seven health
-     fractions, casting starts and stops logged. Waiting for the user's
-     run.
+     fractions, casting starts and stops logged. Run 2026-11-29
+     (`research/autotest34.md`): a disarm is a magnitude-1 stagger that
+     drops the weapon (with `bNoStagger`, nothing happens). A stagger
+     clears `bEquipOK` until it ends, and the dagger waits for it, so the
+     2.8 s is the stagger's length: `REARM_DELAY` goes in step 5. Healing
+     spells don't follow the potions' rule: they start at 0.22 or 0.16
+     and stop at 0.20 to 0.51, and only casters with a magic style cast.
+     Ours doesn't stagger on a disarm or read `bEquipOK`.
    - Combat AI step 1b: the conformance suite's first 18 checks
      (`src/ai/conformance.rs`, 2026-11-29): 5 agree today, 13 fail until
      steps 3a, 3c, 5, 7 and 8. More to add (shared knowledge, fleeing,

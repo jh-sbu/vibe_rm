@@ -74,6 +74,15 @@ fighting a held target:
     (2.727 to 2.747 again). `REARM_DELAY` stands for whatever the disarm
     holds back (its stagger or something else, unread). Ours replaces
     neither a script removal nor an unequip.
+  - autotest34 (`research/autotest34.md`, Hold) found what it holds back
+    with: the disarm is a stagger at magnitude 1.00 that drops the weapon.
+    Every disarm that took the sword staggered the fighter about 0.16 s
+    after the loss. With the graph's `bNoStagger` set, the disarm did
+    nothing at all. The stagger clears the graph's `bEquipOK` until it
+    ends, and the dagger came 0.13 to 0.15 s after `bEquipOK` returned.
+    So the 2.8 s is the magnitude-1 stagger's length. Ours doesn't stagger
+    on a disarm and waits on `REARM_DELAY` instead; `plans/combat-ai.md`
+    step 5 replaces it with the mechanism.
 - The shout's own spell (`VoiceDisarm1`) cast by script from 150 units did
   nothing at all.
 
