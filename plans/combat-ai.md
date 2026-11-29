@@ -3,8 +3,9 @@
 **Status: revised 2026-11-29.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
-(`src/ai/fight_harness.rs`). Next: 0b (probes that tell mechanisms apart)
-and 1b (the conformance suite). The first draft made steps 2 and 3 pure
+(`src/ai/fight_harness.rs`). Step 0b's batch built (`test-mod
+autotest33`, waiting for the user's run). Next: 1b (the conformance
+suite). The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
 "What counts as a regression".
 

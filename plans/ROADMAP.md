@@ -2392,7 +2392,14 @@ readings are applied (see Done; autotest23 and autotest24's on
      `research/pens3d.md`) put 26 pens in a 3 × 3 × 3 cube 3500 apart
      every way, the booth in the middle slot, every pen within 6062. All
      26 placed, fought, rearmed in 2.72 to 2.84 s and stayed isolated, in
-     every layer. Batches should use `Pens::Cube`. The long swing gaps came
+     every layer. Batches should use `Pens::Cube`.
+   - `test-mod autotest33` (`plans/combat-ai.md` step 0b, built
+     2026-11-29; run instructions in
+     `crates/tools/src/test_mods/autotest33.rs`), in the cube: the sword
+     taken five ways (Disarm, `UnequipItem`, `RemoveItem`, a stagger then
+     `RemoveItem`, `RemoveItem` between swings); swing gaps binned at
+     Offensive Mult 0 to 1 with keen controls; potions against the
+     Healing spell at six health fractions. Waiting for the user's run. The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.

@@ -325,8 +325,19 @@ const PEN3D_IDS: pens::Ids = pens::Ids {
 };
 const _: () = assert!(PEN3D_STATICS + PEN3D_IDS.statics_count() <= PEN3D_NAVMESHES);
 const _: () = assert!(PEN3D_MARKERS + PEN3D_IDS.pens() as u32 <= PEN3D_BOOTH);
+// Added for autotest33: fighters of Offensive Mult 0, 0.5 and 0.75, a
+// level 1 healer, and a stagger cast by script.
+const STYLE_OFF0: u32 = 0xC30;
+const STYLE_OFF50: u32 = 0xC31;
+const STYLE_OFF75: u32 = 0xC32;
+const SWING_OFF0: u32 = 0xC33;
+const SWING_OFF50: u32 = 0xC34;
+const SWING_OFF75: u32 = 0xC35;
+const HEALER_LOW: u32 = 0xC36;
+const STAGGER_EFFECT: u32 = 0xC37;
+const STAGGER_SPELL: u32 = 0xC38;
 /// The next free object id.
-const NEXT_OBJECT: u32 = 0xC30;
+const NEXT_OBJECT: u32 = 0xC40;
 
 const DOOR: u32 = 0x850;
 const WEB: u32 = 0x851;
@@ -1003,6 +1014,11 @@ const OWN: &[(&str, &str, u32)] = &[
     ("PotionFighterBase", "ActorBase", POTION_FIGHTER),
     ("SwingTimidBase", "ActorBase", SWING_TIMID),
     ("SwingKeenBase", "ActorBase", SWING_KEEN),
+    ("SwingOff0Base", "ActorBase", SWING_OFF0),
+    ("SwingOff50Base", "ActorBase", SWING_OFF50),
+    ("SwingOff75Base", "ActorBase", SWING_OFF75),
+    ("HealerLowBase", "ActorBase", HEALER_LOW),
+    ("OurStagger", "Spell", STAGGER_SPELL),
 ];
 
 /// The tests, in running order: every `String Function TestName()` of the
@@ -2198,10 +2214,52 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             ..npc(SWING_KEEN, "VrmAt21SwingKeen")
         }
         .record(),
+        // For autotest33: swordsmen of Offensive Mult 0, 0.5 and 0.75, and a
+        // level 1 swordsman with the Healing spell (beside the potion
+        // fighter, which differs only in carrying potions instead).
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            combat_style: Some(own(STYLE_OFF0)),
+            ..npc(SWING_OFF0, "VrmAt21SwingOff0")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            combat_style: Some(own(STYLE_OFF50)),
+            ..npc(SWING_OFF50, "VrmAt21SwingOff50")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            combat_style: Some(own(STYLE_OFF75)),
+            ..npc(SWING_OFF75, "VrmAt21SwingOff75")
+        }
+        .record(),
+        Npc {
+            level: 1,
+            temper: (1, 3, 0),
+            script: Some("VrmAt21ActorLog"),
+            items: vec![(sword, 1)],
+            spells: vec![v.id("Healing")?],
+            ..npc(HEALER_LOW, "VrmAt21HealerLow")
+        }
+        .record(),
     ];
     let styles = vec![
         combat_style(STYLE_TIMID, "VrmAt21StyleTimid", 0.25),
         combat_style(STYLE_KEEN, "VrmAt21StyleKeen", 1.0),
+        combat_style(STYLE_OFF0, "VrmAt21StyleOff0", 0.0),
+        combat_style(STYLE_OFF50, "VrmAt21StyleOff50", 0.5),
+        combat_style(STYLE_OFF75, "VrmAt21StyleOff75", 0.75),
     ];
 
     // Objects with a logger.
@@ -2307,6 +2365,31 @@ fn build_records(lo: &LoadOrder, batch: &Batch) -> Result<TestMod> {
             }
         },
     )?);
+    // A stagger as a target-actor spell (autotest33), at 0.5 (from 1, a
+    // stagger effect may knock down: known_ambiguities/ragdolls.md).
+    effects.push(records::copy(
+        lo,
+        "StaggerAttackFFContact",
+        STAGGER_EFFECT,
+        "VrmAt21StaggerEffect",
+        None,
+        |tag, d| {
+            if tag == b"DATA" && d.len() >= 0x58 {
+                d[0x50..0x54].copy_from_slice(&spell::FIRE_AND_FORGET.to_le_bytes());
+                d[0x54..0x58].copy_from_slice(&spell::TARGET_ACTOR.to_le_bytes());
+            }
+        },
+    )?);
+    spells.push(records::spell(
+        STAGGER_SPELL,
+        "VrmAt21Stagger",
+        spell::SPELL,
+        spell::FIRE_AND_FORGET,
+        spell::TARGET_ACTOR,
+        0,
+        None,
+        &[records::Effect::new(own(STAGGER_EFFECT), 0.5, 0)],
+    ));
     for (id, edid, magnitude) in [
         (DISARM_SPELL, "VrmAt21Disarm", 12.0),
         (DISARM_STRONG_SPELL, "VrmAt21DisarmStrong", 30.0),

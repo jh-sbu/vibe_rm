@@ -65,8 +65,21 @@ Function MarkCasts()
     CastsFrom = Utility.GetCurrentRealTime()
 EndFunction
 
+; Added for autotest33: each cast also gives the health fraction it began at
+; ("@t/h"), after MarkCastsWithHealth.
+Bool CastHealth = false
+
+Function MarkCastsWithHealth()
+    MarkCasts()
+    CastHealth = true
+EndFunction
+
 Function AddCast(String s)
-    Casts = Casts + s + "@" + (Math.Floor((Utility.GetCurrentRealTime() - CastsFrom) * 10.0) / 10.0) + " "
+    String at = "@" + (Math.Floor((Utility.GetCurrentRealTime() - CastsFrom) * 10.0) / 10.0)
+    If CastHealth
+        at += "/" + (Math.Floor(GetActorValuePercentage("Health") * 1000.0) / 1000.0)
+    EndIf
+    Casts = Casts + s + at + " "
 EndFunction
 
 String Function TakeCasts()
@@ -113,21 +126,52 @@ EndFunction
 ; Disarming is cast at it by DisarmBy (once), and the times from MarkTimes
 ; of the cast, the first weapon unequipped after it, and the first weapon
 ; equipped after the cast, with which, are kept (the latter not waiting on
-; the unequip, in case a disarm sends none).
+; the unequip, in case a disarm sends none). autotest33 adds other ways to
+; take the weapon (ActOnSwing's modes); the times are kept the same way,
+; "the cast" being the action.
 Spell Disarming
 Actor DisarmBy
 Float DisarmCastAt = -1.0
 Float DisarmLostAt = -1.0
 Float DisarmArmedAt = -1.0
 Form DisarmArmedWith
+; 0: cast Disarming; 1: UnequipItem(ActWeapon); 2: RemoveItem(ActWeapon);
+; 3: cast Disarming (a stagger), then 0.1 s on RemoveItem(ActWeapon); 4:
+; at the next HitFrame, 0.5 s on, RemoveItem(ActWeapon) (between swings).
+Int ActMode = -1
+Form ActWeapon
 
 Function DisarmOnSwing(Spell s, Actor by)
+    ActOnSwing(0, s, by, None)
+EndFunction
+
+Function ActOnSwing(Int mode, Spell s, Actor by, Form weapon)
     Disarming = s
     DisarmBy = by
+    ActMode = mode
+    ActWeapon = weapon
     DisarmCastAt = -1.0
     DisarmLostAt = -1.0
     DisarmArmedAt = -1.0
     DisarmArmedWith = None
+EndFunction
+
+; Takes the action ActOnSwing armed, once.
+Function Act()
+    Int mode = ActMode
+    ActMode = -1
+    DisarmCastAt = SinceMark()
+    If mode == 0 || mode == 3
+        Disarming.Cast(DisarmBy, self)
+    EndIf
+    If mode == 1
+        UnequipItem(ActWeapon, false, true)
+    ElseIf mode == 2
+        RemoveItem(ActWeapon, 1, true)
+    ElseIf mode == 3
+        Utility.Wait(0.1)
+        RemoveItem(ActWeapon, 1, true)
+    EndIf
 EndFunction
 
 ; "cast at c, lost at l, armed at a with #id" (-1: not yet).
@@ -162,6 +206,39 @@ Function WatchSwings()
     RegisterForAnimationEvent(self, "attackStop")
 EndFunction
 
+; Added for autotest33: the gaps between blows taken (thing 0) by size,
+; in s: below 1.0, 1.0 to 1.15, 1.15 to 1.5, 1.5 to 2, 2 to 3, 3 to 5, 5 on.
+Int[] BlowGaps
+
+Function BinBlowGap(Float gap)
+    If BlowGaps == None
+        BlowGaps = new Int[7]
+    EndIf
+    Int b = 6
+    If gap < 1.0
+        b = 0
+    ElseIf gap < 1.15
+        b = 1
+    ElseIf gap < 1.5
+        b = 2
+    ElseIf gap < 2.0
+        b = 3
+    ElseIf gap < 3.0
+        b = 4
+    ElseIf gap < 5.0
+        b = 5
+    EndIf
+    BlowGaps[b] = BlowGaps[b] + 1
+EndFunction
+
+; The blows' gaps by size, "a/b/c/d/e/f/g" (see BlowGaps).
+String Function BlowGapBins()
+    If BlowGaps == None
+        return "0/0/0/0/0/0/0"
+    EndIf
+    return BlowGaps[0] + "/" + BlowGaps[1] + "/" + BlowGaps[2] + "/" + BlowGaps[3] + "/" + BlowGaps[4] + "/" + BlowGaps[5] + "/" + BlowGaps[6]
+EndFunction
+
 Function Stamp(Int k)
     If !TimesOn
         return
@@ -171,6 +248,9 @@ Function Stamp(Int k)
         TimeFirst[k] = t
     Else
         Float gap = t - TimeLast[k]
+        If k == 0
+            BinBlowGap(gap)
+        EndIf
         GapSum[k] = GapSum[k] + gap
         If gap < GapMin[k]
             GapMin[k] = gap
@@ -318,16 +398,19 @@ Event OnAnimationEvent(ObjectReference akSource, String asEventName)
     Add(asEventName)
     If asEventName == "weaponSwing"
         Stamp(2)
-        If Disarming != None
-            Spell s = Disarming
-            Disarming = None
-            DisarmCastAt = SinceMark()
-            s.Cast(DisarmBy, self)
+        If ActMode >= 0 && ActMode <= 3
+            Act()
         EndIf
     ElseIf asEventName == "preHitFrame"
         Stamp(3)
     ElseIf asEventName == "HitFrame"
         Stamp(4)
+        If ActMode == 4
+            ActMode = -1
+            Utility.Wait(0.5)
+            DisarmCastAt = SinceMark()
+            RemoveItem(ActWeapon, 1, true)
+        EndIf
     ElseIf asEventName == "attackStop"
         Stamp(5)
     EndIf
