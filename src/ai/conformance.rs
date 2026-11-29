@@ -1066,3 +1066,46 @@ fn assisting() {
         ),
     ]);
 }
+
+/// Closing in (`known_ambiguities/combat-movement.md`: autotest27): two
+/// fighters fighting, one moved 1200 off (the warehouse's room; SE moved
+/// them 1500 and 2500): the other closes, never sprinting (as the
+/// `IsSprinting` condition reads it).
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn closing_in() {
+    let run = |seed| {
+        let mut f = Fight::seeded(&[], seed);
+        let a = f.spawn("A", &npc("Level15Swordsman"), 0.0, -600.0);
+        let b = f.spawn("B", &npc("Level15Swordsman"), 0.0, -450.0);
+        tough(&mut f, a);
+        tough(&mut f, b);
+        f.run(1.0);
+        f.fight(a, b, true);
+        f.run(3.0);
+        f.hold(b, false);
+        let at =
+            f.e.nav
+                .floor_below(f.e.ref_position(a).unwrap() + Vec3::new(0.0, 1200.0, 50.0));
+        f.e.move_ref(b, b, at, Vec3::ZERO);
+        let mut sprinted = false;
+        let t0 = f.t;
+        let closed = f.run_until(15.0, |f| {
+            sprinted |= f.e.actor_ref(a).is_some_and(|x| x.sprinting);
+            f.distance(a, b) < 250.0
+        });
+        (closed.then(|| f.t - t0), sprinted)
+    };
+    let r: Vec<(Option<f32>, bool)> = SEEDS[..2].iter().map(|&s| run(s)).collect();
+    verdict(&[(
+        // SE: ran or walked to close 1500 and 2500, never sprinting. Ours
+        // never sprints, but in one seed of two stood still 15 s, its
+        // target 1200 off (2026-11-29).
+        "a fighter closes 1200 to its target without sprinting, within 15 s",
+        Expect::Fails("step 3a"),
+        agrees(
+            r.iter().all(|&(t, s)| t.is_some() && !s),
+            format!("closed after, sprinted: {r:?}"),
+        ),
+    )]);
+}

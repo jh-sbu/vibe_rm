@@ -7,8 +7,8 @@ autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest33.md`): no rearm delay, only the disarm's hold; the
 chance to chain a swing tracks Offensive Mult; potions start at the
 bleedout line. Step 1b under way (2026-11-29:
-`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 32 checks
-in 13 tests, 10 agreeing today, 22 marked failing with the step meant to
+`src/ai/conformance.rs`, records from `src/ai/fight_setup.rs`): 33 checks
+in 14 tests, 10 agreeing today, 23 marked failing with the step meant to
 fix each. autotest34 (run) found what the disarm holds with: a
 magnitude-1 stagger. The first draft made steps 2 and 3 pure
 refactors held to byte-identical harness traces; that was dropped, see
@@ -256,8 +256,10 @@ one more case:
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
     after a stagger not replaced.
-  - 3a (4): no chaining (keen gaps 2.17 s against 1.08), power attacks
-    9%, 19 blows in 40 s at Offensive 0 against 7.
+  - 3a (5): no chaining (keen gaps 2.17 s against 1.08), power attacks
+    9%, 19 blows in 40 s at Offensive 0 against 7; a fighter whose target
+    was moved 1200 off standing still for 15 s in one seed of two (SE
+    closed in, never sprinting; ours never sprints either).
   - 3c (1): the bow-only archer's back-off not reliable.
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.
@@ -265,9 +267,8 @@ one more case:
   - 8 (3): switching to whoever hits it, no new target when the old is
     gone, turning on a friend of its own faction at the first hit.
 
-  Still to add: shared knowledge
-  (autotest31, which settled little), sprinting (`combat-movement.md`),
-  and the other readings the ground rules name (`combat-conditions.md`,
+  Still to add: shared knowledge (autotest31, which settled little), and
+  the other readings the ground rules name (`combat-conditions.md`,
   `power-bash.md`, `staffs.md`, `shouts.md`, `followers.md`,
   `critical-hits.md`).
 
