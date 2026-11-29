@@ -2407,7 +2407,20 @@ readings are applied (see Done; autotest23 and autotest24's on
      reaching bleedout (`fBleedoutDefault` 0.15), again every 3 s while
      below about 0.25 to 0.3. Open: what the disarm holds with, and
      whether healing spells share the potion rule (the healer never
-     cast). The long swing gaps came
+     cast).
+   - `test-mod autotest34` (built 2026-11-29; run instructions in
+     `crates/tools/src/test_mods/autotest34.rs`), in the cube: the
+     disarm's hold timed against staggers of 0.5 and 0.9 read from the
+     graph (`IsStaggering`, `bEquipOK`, `staggerStart`/`Stop`), Disarm
+     between swings, with no weapon left, and with `bNoStagger`; potions,
+     a level 1 healer of `csHumanMagic` and the Vigilant at seven health
+     fractions, casting starts and stops logged. Waiting for the user's
+     run.
+   - Combat AI step 1b: the conformance suite's first 18 checks
+     (`src/ai/conformance.rs`, 2026-11-29): 5 agree today, 13 fail until
+     steps 3a, 3c, 5, 7 and 8. More to add (shared knowledge, fleeing,
+     wards and the other readings `plans/combat-ai.md`'s ground rules
+     name). The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.
