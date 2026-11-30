@@ -2454,13 +2454,13 @@ readings are applied (see Done; autotest23 and autotest24's on
        runs can drift.
      The suite's tolerances allow for it meanwhile.
    - Combat AI step 1b: the conformance suite (`src/ai/conformance.rs`,
-     2026-11-29), 35 checks: 11 agree today, 24 fail until steps 3a, 3c,
-     3d, 5, 6a, 7, 8 and 9 (the list in `plans/combat-ai.md`). New
+     2026-11-29), 35 checks: 12 agree today, 23 fail until steps 3a, 3c,
+     3d, 5, 6a, 7 and 8 (the list in `plans/combat-ai.md`). New
      differences it found: ours turns on whoever hits it; an unharmed
      Average flees a level 20 fighter once hurt; a fighter whose target
-     was moved 1200 off stood still for 15 s (one seed of two); a Red
-     alone with a Green goes straight to fighting, where SE's searched
-     first. Still to add: the other readings the plan's ground rules
+     was moved 1200 off stood still for 15 s (one seed of two). A Red
+     takes on a Green it sees 0.27 to 2.13 s after its placing, against
+     SE's 0.88 to 1.56 (autotest35): the check allows 2.5 s. Still to add: the other readings the plan's ground rules
      name. The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any

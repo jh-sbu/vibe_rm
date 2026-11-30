@@ -21,7 +21,7 @@
 
 use super::combat::CombatState;
 use super::fight_harness::Fight;
-use super::fight_setup::npc;
+use super::fight_setup::{faction, npc};
 use super::*;
 use papyrus::Value;
 
@@ -1111,65 +1111,106 @@ fn closing_in() {
     )]);
 }
 
-/// Y's combat states in order, with the time each began, and when it first
-/// targeted E: read every 0.25 s, as autotest31 read them.
+/// Y's combat states in order, with the time each began (s from Y's
+/// placing), and when it first targeted E: read every 0.25 s.
 #[derive(Debug)]
 struct Stances {
     states: Vec<(CombatState, f32)>,
     targets_e: Option<f32>,
 }
 
-/// Shared knowledge (`research/autotest31.md`, SharedKnowledge round 2):
+/// The setups of autotest35's SharedKnowledge (`research/autotest35.md`).
+#[derive(Clone, Copy)]
+enum Shared {
+    /// Y alone with E, `y` from the pen's centre as SE's (E at (0, 50) or
+    /// (300, 300): 460 or 850 from Y).
+    Alone { far: bool },
+    /// X fights E 150 off, Y 850 from E.
+    Ally,
+    /// E invisible (the vanilla `Invisibility`) and restrained, alone with
+    /// Y, 460 off.
+    Unseen,
+}
+
 /// Red fighters X and Y and a Green fighter E (Red takes Green as an
-/// enemy; Y's assistance 0, so it never comes to an ally's aid). With
-/// `ally`, X fights E 150 off and Y stands about 460 from E; without, Y
-/// and E are alone, about 850 apart. As in SE, the readings start once X
-/// is set on E, 1 s after the spawn. Round 1 (Y walled off) isn't
-/// mirrored: pens25 found the 3 × 3 pens let a fight be heard through
-/// their walls (`research/pens25.md`), so it shows the leak, not sharing.
-/// SE's two cases differ in distance as well as in the ally, so they don't
-/// say which made the difference: autotest35 is to tell them apart.
+/// enemy; Y's assistance 0, so it never comes to an ally's aid), placed as
+/// autotest35 placed them; Y placed last and read from then for `secs`.
+/// The fight, if any, starts 1.375 s after Y's placing, as in SE.
+fn shared_run(seed: u64, setup: Shared, secs: f32) -> Stances {
+    let mut f = Fight::seeded(&[&faction("Watchers")], seed);
+    let red = npc("RedFighter");
+    let green = npc("GreenFighter");
+    let (ex, ey) = match setup {
+        Shared::Alone { far: false } | Shared::Unseen => (0.0, 50.0),
+        _ => (300.0, 300.0),
+    };
+    let e = f.spawn("E", &green, ex, ey);
+    tough(&mut f, e);
+    let x = matches!(setup, Shared::Ally).then(|| f.spawn("X", &red, 300.0, 150.0));
+    if let Some(x) = x {
+        tough(&mut f, x);
+    }
+    if matches!(setup, Shared::Unseen) {
+        f.hold(e, true);
+        let spell = f.form("Invisibility");
+        let ev = f.e.object_value(e);
+        f.call(spell, "spell", "cast", &[ev.clone(), ev]);
+    }
+    f.run(1.5);
+    let y = f.spawn("Y", &red, -300.0, -300.0);
+    tough(&mut f, y);
+    let mut s = Stances {
+        states: Vec::new(),
+        targets_e: None,
+    };
+    let t0 = f.t;
+    let mut fought = false;
+    while f.t - t0 < secs {
+        let t = f.t - t0;
+        if !fought && t >= 1.375 {
+            fought = true;
+            if let Some(x) = x {
+                f.fight(x, e, true);
+            }
+        }
+        let state = f.e.combat_state(y);
+        if s.states.last().is_none_or(|&(last, _)| last != state) {
+            s.states.push((state, t));
+        }
+        if s.targets_e.is_none() && f.e.combat_target(y) == Some(e) {
+            s.targets_e = Some(t);
+        }
+        f.run(0.25);
+    }
+    s
+}
+
+/// Shared knowledge (`research/autotest35.md`, SharedKnowledge;
+/// autotest31's round 2, `research/autotest31.md`, which it supersedes).
+/// autotest35 found no sign of a side sharing what it knows: a Red Y went
+/// straight to fighting a Green E it could see, alone or with an ally
+/// fighting E, at 460 or 850, 0.9 to 1.6 s after its placing, often
+/// before the ally's fight began; an invisible, restrained E alone with Y
+/// was never found. autotest31's "alone, it searched first" didn't come
+/// again (0 of 10): its 3 × 3 pens leaked a fight's noise
+/// (`research/pens25.md`). What an ally's knowledge of an unseen enemy
+/// does stays open (autotest35's X dropped its invisible target).
 #[test]
 #[ignore = "requires installed Skyrim SE assets and a headless GPU"]
 fn shared_knowledge() {
-    let run = |seed, ally: bool| {
-        let mut f = Fight::seeded(&[], seed);
-        let red = npc("RedFighter");
-        let green = npc("GreenFighter");
-        let (x, e) = if ally {
-            let x = f.spawn("X", &red, 0.0, -100.0);
-            (Some(x), f.spawn("E", &green, 0.0, 50.0))
-        } else {
-            (None, f.spawn("E", &green, 300.0, 300.0))
-        };
-        let y = f.spawn("Y", &red, -300.0, -300.0);
-        for a in x.into_iter().chain([e, y]) {
-            tough(&mut f, a);
-        }
-        f.run(1.0);
-        if let Some(x) = x {
-            f.fight(x, e, true);
-        }
-        let mut s = Stances {
-            states: Vec::new(),
-            targets_e: None,
-        };
-        let t0 = f.t;
-        while f.t - t0 < 25.0 {
-            let t = f.t - t0;
-            let state = f.e.combat_state(y);
-            if s.states.last().is_none_or(|&(last, _)| last != state) {
-                s.states.push((state, t));
-            }
-            if s.targets_e.is_none() && f.e.combat_target(y) == Some(e) {
-                s.targets_e = Some(t);
-            }
-            f.run(0.25);
-        }
-        s
-    };
-    let with: Vec<Stances> = SEEDS.iter().map(|&s| run(s, true)).collect();
-    let alone: Vec<Stances> = SEEDS.iter().map(|&s| run(s, false)).collect();
+    let seen = [
+        Shared::Alone { far: false },
+        Shared::Alone { far: true },
+        Shared::Ally,
+    ];
+    let straight: Vec<Stances> = seen
+        .iter()
+        .flat_map(|&setup| SEEDS[..2].iter().map(move |&s| shared_run(s, setup, 6.0)))
+        .collect();
+    let unseen: Vec<Stances> = SEEDS[..2]
+        .iter()
+        .map(|&s| shared_run(s, Shared::Unseen, 25.0))
+        .collect();
     // The states after None, in order.
     let seq = |s: &Stances| -> Vec<CombatState> {
         s.states
@@ -1180,34 +1221,27 @@ fn shared_knowledge() {
     };
     verdict(&[
         (
-            // SE (pens 0-2): fighting E at the first read, never searching
-            // first. Tolerance: the first read was within 0.25 s of the
-            // fight's start; ours is allowed 0.5 s.
-            "with an ally fighting E, Y goes straight to fighting E, no search first",
+            // SE: 15 pens of 15 (alone at 460 or 850, or with X fighting
+            // E) fighting E first, 0.88 to 1.56 s after the placing, no
+            // search first. Tolerance: within 2.5 s (SE's events came
+            // through a script).
+            "a Red goes straight to fighting a Green it sees, ally or not, within 2.5 s",
             Expect::Passes,
             agrees(
-                with.iter().all(|s| {
+                straight.iter().all(|s| {
                     seq(s).first() == Some(&CombatState::Fighting)
-                        && s.targets_e.is_some_and(|t| t <= 0.5)
+                        && s.targets_e.is_some_and(|t| t <= 2.5)
                 }),
-                format!("{with:?}"),
+                format!("{straight:?}"),
             ),
         ),
         (
-            // SE (pens 6-8): searching at the first read, then fighting.
-            // Three pens, their timing unrecorded, so only the order and
-            // that it fights E within the 25 s are checked. Ours goes
-            // straight to fighting, 0.27 s in (2026-11-29).
-            "alone with E, Y searches first, then fights E, within 25 s",
-            Expect::Fails("step 9"),
+            // SE: 4 pens of 4 never in combat in 25 s.
+            "an invisible, restrained Green 460 off is never found, 25 s",
+            Expect::Passes,
             agrees(
-                alone.iter().all(|s| {
-                    let q = seq(s);
-                    q.first() == Some(&CombatState::Searching)
-                        && q.contains(&CombatState::Fighting)
-                        && s.targets_e.is_some()
-                }),
-                format!("{alone:?}"),
+                unseen.iter().all(|s| seq(s).is_empty()),
+                format!("{unseen:?}"),
             ),
         ),
     ]);

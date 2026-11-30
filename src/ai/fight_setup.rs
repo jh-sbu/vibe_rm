@@ -68,10 +68,14 @@ const FACTIONS: &[(&str, &[(&str, u32)])] = &[
     ("Allies", &[("Victims", 2)]),
     ("Friends", &[("Victims", 3)]),
     ("Group", &[("Group", 3)]),
-    // autotest21's `RedFaction` and `GreenFaction` (autotest31's
-    // SharedKnowledge): Red takes Green as an enemy; Green has no regard.
-    ("Red", &[("Green", 1)]),
-    ("Green", &[]),
+    // autotest21's `RedFaction` and `GreenFaction` (autotest31's and
+    // autotest35's SharedKnowledge): Red takes Green as an enemy; Green has
+    // no regard. Both are friends of Watchers, which the harness's player
+    // joins: in SE the player watched from a closed booth 3500 or more
+    // away, and these aggressive fighters would otherwise go for it.
+    ("Red", &[("Green", 1), ("Watchers", 3)]),
+    ("Green", &[("Watchers", 3)]),
+    ("Watchers", &[]),
 ];
 
 /// Our faction's editor id.

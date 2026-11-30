@@ -246,14 +246,14 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today (10): rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (11): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
   cap; NPCs' arrows landing and not used up; helpers joining as their
-  relation and assistance say (autotest4's four at 500); a Red with an
-  ally fighting its Green enemy fighting at once, no search first
-  (autotest31's SharedKnowledge round 2). Failing, by step:
+  relation and assistance say (autotest4's four at 500); a Red going
+  straight to fighting a Green it sees, ally or not, and never finding an
+  invisible one (autotest35). Failing, by step:
   - 5 (9): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
@@ -268,14 +268,11 @@ one more case:
   - 7 (2): no potions at bleedout, no floor pickup.
   - 8 (3): switching to whoever hits it, no new target when the old is
     gone, turning on a friend of its own faction at the first hit.
-  - 9 (1): a Red alone with a Green 850 off fighting at once, where SE's
-    searched first.
 
-  The shared-knowledge check mirrors round 2 only: round 1's walled-off
-  searcher (20.6 s) was the 3 × 3 pens' leak (`research/pens25.md`), and
-  round 2's two cases differ in distance (about 460 and 850) as well as
-  in the ally, so they don't show sharing. `test-mod autotest35` is to
-  tell distance, sight, noise and sharing apart.
+  The shared-knowledge check mirrors autotest35 (`research/autotest35.md`),
+  which superseded autotest31's SharedKnowledge: a Red alone with a Green
+  didn't search first (autotest31's searching was its pens' leak). Whether
+  a side shares what it knows is still open, for step 9's probe.
 
   Still to add: the other readings the ground rules name (`combat-conditions.md`,
   `power-bash.md`, `staffs.md`, `shouts.md`, `followers.md`,
@@ -445,8 +442,10 @@ one more case:
   if missing.
 - Check against the shared-knowledge readings (autotest31: in the open no
   sooner; with an ally fighting, straight to combat rather than searching
-  first; its walled-off searcher was the pens' leak, not sharing; and
-  autotest35's, once run) and keep `combat-fleeing.md` and
+  first; its walled-off searcher was the pens' leak, not sharing) and
+  autotest35's (no search first, alone or not; an invisible enemy never
+  found; no sign of sharing, but its ally lost the invisible enemy), and
+  keep `combat-fleeing.md` and
   `combat-assistance.md` agreeing.
 
 ### 10. Aim and combat areas
@@ -503,5 +502,9 @@ Steps 0 to 5 settle the disarm question; 6 and 7 the Vigilant's.
   `known_ambiguities/combat-state.md`: the archer's 40 arrows all there
   after its arrows landed; autotest31: none used in 40 s). The suite's
   `arrows` check keeps it.
+- Whether a side shares what it knows of an enemy (step 9). autotest35's
+  ally lost its invisible enemy, so it couldn't tell. A probe needs an
+  ally that keeps fighting an enemy Y can't see: a partition in one pen,
+  for example.
 - How the first potion's line relates to the Vigilant's heals (below about
   0.18, stopping near 0.25): one rule for Restore, spell or potion?
