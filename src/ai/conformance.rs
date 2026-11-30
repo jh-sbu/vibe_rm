@@ -1246,3 +1246,353 @@ fn shared_knowledge() {
         ),
     ]);
 }
+
+/// Hands drawn in a fight (`known_ambiguities/combat-conditions.md`:
+/// autotest23, DrawnHands): a Red fighter with a torch or a shield equipped
+/// by script, fighting a held target 150 off, read 3 s on.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn drawn_hands() {
+    let run = |seed, offhand: &str| {
+        let mut f = Fight::seeded(&[&faction("Watchers")], seed);
+        let n = f.spawn("N", &npc("RedFighter"), 0.0, -100.0);
+        let t = f.spawn("T", &npc("Unarmed"), 0.0, 150.0);
+        tough(&mut f, n);
+        tough(&mut f, t);
+        f.hold(t, false);
+        f.add_item(n, offhand, 1);
+        let item = f.form(offhand);
+        let iv = f.e.object_value(item);
+        f.call(
+            n,
+            "actor",
+            "equipitem",
+            &[iv, Value::Bool(false), Value::Bool(true)],
+        );
+        f.run(1.0);
+        f.fight(n, t, false);
+        f.run(3.0);
+        (
+            f.e.combat_state(n),
+            f.e.weapon_drawn(n),
+            f.e.torch_out(n),
+            f.e.shield_out(n),
+        )
+    };
+    let torch: Vec<_> = SEEDS[..2].iter().map(|&s| run(s, "Torch01")).collect();
+    let shield: Vec<_> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "ArmorIronShield"))
+        .collect();
+    verdict(&[
+        (
+            // SE: fighting, drawn, `IsTorchOut` 1.
+            "a fighter's torch is out in a fight",
+            Expect::Passes,
+            agrees(
+                torch
+                    .iter()
+                    .all(|&(c, d, t, _)| c == CombatState::Fighting && d && t),
+                format!("state, drawn, torch out, shield out: {torch:?}"),
+            ),
+        ),
+        (
+            // SE: fighting, drawn, `IsShieldOut` 1.
+            "a fighter's shield is out in a fight",
+            Expect::Passes,
+            agrees(
+                shield
+                    .iter()
+                    .all(|&(c, d, _, s)| c == CombatState::Fighting && d && s),
+                format!("state, drawn, torch out, shield out: {shield:?}"),
+            ),
+        ),
+    ]);
+}
+
+/// A fight between factions made allies (autotest22, FightAfterAlly): Red
+/// and Green fighters 300 apart fighting 3 s, then
+/// `RedFaction.SetAlly(GreenFaction, true, true)`; SE: both still fighting
+/// each second for 8 s.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn allied_mid_fight() {
+    let run = |seed| {
+        let mut f = Fight::seeded(&[&faction("Watchers")], seed);
+        let a = f.spawn("A", &npc("RedFighter"), 0.0, -150.0);
+        let b = f.spawn("B", &npc("GreenFighter"), 0.0, 150.0);
+        tough(&mut f, a);
+        tough(&mut f, b);
+        f.run(1.0);
+        f.fight(a, b, true);
+        f.run(3.0);
+        let (red, green) = (f.form(&faction("Red")), f.form(&faction("Green")));
+        let gv = f.e.object_value(green);
+        f.call(
+            red,
+            "faction",
+            "setally",
+            &[gv, Value::Bool(true), Value::Bool(true)],
+        );
+        let mut states = Vec::new();
+        for _ in 0..8 {
+            f.run(1.0);
+            states.push((f.e.combat_state(a) as u8, f.e.combat_state(b) as u8));
+        }
+        states
+    };
+    let r: Vec<Vec<(u8, u8)>> = SEEDS[..2].iter().map(|&s| run(s)).collect();
+    verdict(&[(
+        // `known_ambiguities/combat-assistance.md`: fights go on.
+        "Red and Green made allies mid-fight still fight, 8 s",
+        Expect::Passes,
+        agrees(
+            r.iter().flatten().all(|&s| s == (1, 1)),
+            format!("states by second: {r:?}"),
+        ),
+    )]);
+}
+
+/// Helping the player (`known_ambiguities/followers.md`,
+/// `combat-assistance.md`): a Red fighter 400 off attacks the player, and
+/// the helper (aggression 1, confidence 3, a sword) stands 300 off.
+/// autotest21's Teammate: a helper of friends and allies made a teammate
+/// joined, fighting the foe each second from 2 s on. autotest23's
+/// FollowerHelp: a `CurrentFollowerFaction` member (rank 0, no teammate),
+/// helping friends and allies or allies only, joined within 8 s. And
+/// autotest23's AttackOnSightAggression (`known_ambiguities/factions.md`):
+/// an aggression 1 Red (a plugin faction tracking no crime, with no
+/// relation to the player) detected the player 400 off and didn't attack.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn helping_the_player() {
+    #[derive(Clone, Copy, Debug)]
+    enum How {
+        Teammate,
+        Follower(&'static str),
+    }
+    let run = |seed, how: How| {
+        let mut f = Fight::seeded(&[], seed);
+        f.place_player(0.0, 0.0);
+        f.force_value(PLAYER_REF, "Health", 5000.0);
+        f.call(
+            PLAYER_REF,
+            "actor",
+            "restoreactorvalue",
+            &[Value::String("Health".into()), Value::Float(5000.0)],
+        );
+        let helper = match how {
+            How::Teammate => "Helper",
+            How::Follower(h) => h,
+        };
+        let h = f.spawn("H", &npc(helper), -300.0, 0.0);
+        let a = f.spawn("A", &npc("RedFighter"), 400.0, 0.0);
+        tough(&mut f, a);
+        tough(&mut f, h);
+        match how {
+            How::Teammate => {
+                f.call(
+                    h,
+                    "actor",
+                    "setplayerteammate",
+                    &[Value::Bool(true), Value::Bool(true)],
+                );
+            }
+            How::Follower(_) => {
+                let ff = f.form("CurrentFollowerFaction");
+                let fv = f.e.object_value(ff);
+                f.call(h, "actor", "addtofaction", &[fv]);
+            }
+        }
+        f.run(2.0);
+        f.fight(a, PLAYER_REF, false);
+        let t0 = f.t;
+        let joined = f
+            .run_until(8.0, |f| f.e.combat_target(h) == Some(a))
+            .then(|| f.t - t0);
+        (joined, f.e.combat_target(a) == Some(PLAYER_REF))
+    };
+    let mates: Vec<_> = SEEDS[..2].iter().map(|&s| run(s, How::Teammate)).collect();
+    let followers: Vec<_> = ["Helper", "HelperAllies"]
+        .iter()
+        .flat_map(|&h| SEEDS[..2].iter().map(move |&s| run(s, How::Follower(h))))
+        .collect();
+    // A Red 400 from the player, left alone 8 s.
+    let lone = |seed| {
+        let mut f = Fight::seeded(&[], seed);
+        f.place_player(0.0, 0.0);
+        let a = f.spawn("A", &npc("RedFighter"), 400.0, 0.0);
+        f.run(8.0);
+        (f.e.detects(a, PLAYER_REF), f.e.combat_target(a))
+    };
+    let alone: Vec<_> = SEEDS[..2].iter().map(|&s| lone(s)).collect();
+    verdict(&[
+        (
+            // SE: detected, not attacked. Ours attacks: the rule is kept
+            // so that bandits (aggression 1, no relation to the player)
+            // attack (`factions.md`, open).
+            "an aggressive Red of no relation to the player doesn't attack it, 8 s",
+            Expect::Fails("step 8"),
+            agrees(
+                alone.iter().all(|&(d, t)| d && t.is_none()),
+                format!("detects, target: {alone:?}"),
+            ),
+        ),
+        (
+            // SE: the teammate fighting the foe at the first reading, 2 s
+            // after the attack (`GetCombatState` 1 each second after).
+            // Ours: the teammate (aggression 1, no faction) attacks the
+            // player itself, by `hostile_to`'s aggression rule, which
+            // doesn't spare teammates (`factions.md`).
+            "a teammate takes on the player's attacker within 2 s",
+            Expect::Fails("step 8"),
+            agrees(
+                mates
+                    .iter()
+                    .all(|&(j, at)| j.is_some_and(|t| t <= 2.0) && at),
+                format!("joined after, attacker on the player: {mates:?}"),
+            ),
+        ),
+        (
+            // SE: both kinds of helper fighting the attacker 8 s on.
+            "a follower-faction member takes on the player's attacker, 8 s",
+            Expect::Passes,
+            agrees(
+                followers.iter().all(|&(j, at)| j.is_some() && at),
+                format!("joined after, attacker on the player: {followers:?}"),
+            ),
+        ),
+    ]);
+}
+
+/// NPCs' staffs (`known_ambiguities/staffs.md`: autotest22, NpcStaff;
+/// autotest23, NpcStaffs): a fire warlock without its spells, a dagger
+/// carried, given a staff by `EquipItem`, set on a held target 500 off for
+/// 10 s; the staff's charge (either hand) at the start and end, which hand
+/// holds it, and the casts.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn npc_staffs() {
+    #[derive(Debug)]
+    struct Staffed {
+        left: bool,
+        spent: f32,
+        /// Casting begun, as polled.
+        casts: usize,
+        /// `OnSpellCast` events.
+        events: usize,
+    }
+    let run = |seed, staff: &str, mod50: bool| {
+        let mut f = Fight::seeded(&["WarlockFaction"], seed);
+        let s = f.spawn("S", "EncWarlockFire03BretonM", 0.0, -250.0);
+        let t = f.spawn("T", &npc("Unarmed"), 0.0, 250.0);
+        tough(&mut f, s);
+        tough(&mut f, t);
+        f.hold(t, false);
+        f.run(1.0);
+        for sp in f.e.actor_spells(s) {
+            let sv = f.e.object_value(sp);
+            f.call(s, "actor", "removespell", &[sv]);
+        }
+        f.force_value(s, "DestructionMod", if mod50 { 50.0 } else { 0.0 });
+        f.add_item(s, "IronDagger", 1);
+        f.add_item(s, staff, 1);
+        let item = f.form(staff);
+        let iv = f.e.object_value(item);
+        f.call(
+            s,
+            "actor",
+            "equipitem",
+            &[iv, Value::Bool(false), Value::Bool(true)],
+        );
+        f.run(1.5);
+        let charge = |f: &Fight| {
+            f.e.actor_value_named(s, "RightItemCharge")
+                .max(f.e.actor_value_named(s, "LeftItemCharge"))
+        };
+        let before = charge(&f);
+        // `held` is right, left, voice.
+        let left =
+            f.e.inventories
+                .get(&s)
+                .is_some_and(|i| i.hands().0[1] == Some(item) && i.hands().0[0] != Some(item));
+        f.fight(s, t, false);
+        f.run(10.0);
+        Staffed {
+            left,
+            spent: before - charge(&f),
+            casts: f.of("S").iter().filter(|l| l.contains("cast on")).count(),
+            events: f.of("S").iter().filter(|l| l.contains("casts")).count(),
+        }
+    };
+    let sparks: Vec<Staffed> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "StaffSparks", false))
+        .collect();
+    let sparks50: Vec<Staffed> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "StaffSparks", true))
+        .collect();
+    let firebolt: Vec<Staffed> = SEEDS[..2]
+        .iter()
+        .map(|&s| run(s, "StaffFirebolt", false))
+        .collect();
+    let per_cast =
+        |v: &[Staffed]| -> Vec<f32> { v.iter().map(|s| s.spent / s.casts.max(1) as f32).collect() };
+    verdict(&[
+        (
+            // SE: fought with it, spending charge (both batches).
+            "a warlock given a staff fights with it, spending charge",
+            Expect::Passes,
+            agrees(
+                sparks.iter().chain(&firebolt).all(|s| s.spent > 0.0),
+                format!("sparks {sparks:?}, firebolt {firebolt:?}"),
+            ),
+        ),
+        (
+            // SE: the staff in the left hand, the dagger in the right.
+            // Ours takes staffs in the right (`staffs.md`).
+            "the staff goes to the left hand",
+            Expect::Fails("step 5"),
+            agrees(sparks.iter().all(|s| s.left), format!("{sparks:?}")),
+        ),
+        (
+            // SE: 500 to 462.8 over 10 s with `DestructionMod` 50, about
+            // the rate without it: NPCs get no school reduction. Tolerance:
+            // the two within a third of each other (casting time varies).
+            "DestructionMod 50 doesn't cut an NPC's staff charge use",
+            Expect::Passes,
+            agrees(
+                sparks
+                    .iter()
+                    .zip(&sparks50)
+                    .all(|(a, b)| a.spent > 0.0 && b.spent > 0.0 && (b.spent / a.spent) > 0.67),
+                format!(
+                    "spent without, with: {:?}, {:?}",
+                    sparks.iter().map(|s| s.spent).collect::<Vec<_>>(),
+                    sparks50.iter().map(|s| s.spent).collect::<Vec<_>>()
+                ),
+            ),
+        ),
+        (
+            // SE: two `OnSpellCast` events in 10.5 s of sparks (autotest22).
+            // Ours sends none for a staff.
+            "a staff's casts send OnSpellCast",
+            Expect::Fails("staff cast events (staffs.md)"),
+            agrees(sparks.iter().all(|s| s.events > 0), format!("{sparks:?}")),
+        ),
+        (
+            // SE: 11.557 a firebolt cast at Destruction 39 (`ENIT` 41).
+            // Ours pays the player's skill factor, about 2.7 times as much
+            // (`staffs.md`, open). Tolerance: 20%.
+            "a warlock's firebolt staff spends 9 to 14 charge a cast",
+            Expect::Fails("a staff charge rule (staffs.md)"),
+            agrees(
+                per_cast(&firebolt)
+                    .iter()
+                    .all(|&c| (9.2..=13.9).contains(&c)),
+                format!("per cast: {:?} ({firebolt:?})", per_cast(&firebolt)),
+            ),
+        ),
+    ]);
+}

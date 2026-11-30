@@ -2454,14 +2454,20 @@ readings are applied (see Done; autotest23 and autotest24's on
        runs can drift.
      The suite's tolerances allow for it meanwhile.
    - Combat AI step 1b: the conformance suite (`src/ai/conformance.rs`,
-     2026-11-29), 35 checks: 12 agree today, 23 fail until steps 3a, 3c,
-     3d, 5, 6a, 7 and 8 (the list in `plans/combat-ai.md`). New
+     2026-11-29), 46 checks: 18 agree today, 26 fail until steps 3a, 3c,
+     3d, 5, 6a, 7 and 8, and 2 on staffs outside the plan (the list in
+     `plans/combat-ai.md`). New
      differences it found: ours turns on whoever hits it; an unharmed
      Average flees a level 20 fighter once hurt; a fighter whose target
      was moved 1200 off stood still for 15 s (one seed of two). A Red
      takes on a Green it sees 0.27 to 2.13 s after its placing, against
-     SE's 0.88 to 1.56 (autotest35): the check allows 2.5 s. Still to add: the other readings the plan's ground rules
-     name. The long swing gaps came
+     SE's 0.88 to 1.56 (autotest35): the check allows 2.5 s.
+     2026-11-30: checks for the ground rules' other notes (torch and
+     shield out, allies mid-fight, helpers of the player, NPCs' staffs).
+     New differences: a teammate (aggression 1, no faction) attacks the
+     player by `hostile_to`'s aggression rule, which doesn't spare
+     teammates; staff casts send no `OnSpellCast` (SE: two in 10.5 s).
+     The long swing gaps came
      again (15 of 26), at any distance. The cutoff where SE's actors stop
      fighting is between 7903 and 9960. The occasional long swing gaps stayed (13 of 21 pens, any
      distance): the batch's or SE's own, for step 0b's controls to tell.

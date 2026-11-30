@@ -183,6 +183,17 @@ const FIGHTERS: &[Fighter] = &[
         items: &[("IronSword", 1)],
         ..member("GreenFighter", &["Green"], (1, 3), 0)
     },
+    // autotest21's `HelperBase` and `HelperAlliesBase` (Teammate,
+    // FollowerHelp): level 10, a sword, no faction, helping friends and
+    // allies (2) or allies only (1).
+    Fighter {
+        items: &[("IronSword", 1)],
+        ..member("Helper", &[], (1, 3), 2)
+    },
+    Fighter {
+        items: &[("IronSword", 1)],
+        ..member("HelperAllies", &[], (1, 3), 1)
+    },
 ];
 
 /// A fighter's editor id.

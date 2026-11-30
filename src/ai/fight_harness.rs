@@ -137,6 +137,13 @@ impl Fight {
         id
     }
 
+    /// Moves the player to `x`, `y` from the origin (the harness otherwise
+    /// keeps it out of the way).
+    pub(crate) fn place_player(&mut self, x: f32, y: f32) {
+        let at = self.e.nav.floor_below(self.origin + Vec3::new(x, y, 50.0));
+        self.e.move_ref(PLAYER_REF, PLAYER_REF, at, Vec3::ZERO);
+    }
+
     /// An object of base `edid` lying at `x`, `y` from the origin, 10
     /// above the floor.
     pub(crate) fn put(&mut self, edid: &str, x: f32, y: f32) -> FormId {
