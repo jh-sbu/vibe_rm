@@ -2430,7 +2430,17 @@ readings are applied (see Done; autotest23 and autotest24's on
      X fighting an invisible, restrained E; X fighting a neutral D, an
      invisible E 600 from Y (noise without knowledge); an invisible E
      alone with Y (does invisibility hide it?). Y's combat states with
-     whom and when, from its own logger. Not run yet.
+     whom and when, from its own logger. Run 2026-11-30
+     (`research/autotest35.md`): a Red goes straight to fighting a Green it
+     sees (0.9 to 1.6 s), at 460 or 850, ally or not; autotest31's
+     "alone, it searched first" didn't come again (0 of 10: its pens
+     leaked). Invisibility hides a restrained enemy (4 of 4). Sharing is
+     still open: X lost its invisible enemy, and a nearby fight's noise
+     found the hidden E as often as an ally's fight with it. A probe
+     needs an ally that keeps fighting what Y can't see (a partition in
+     one pen, not invisibility). SE sends `OnCombatStateChanged` again
+     for the same state (1.5 to 3.7 s on, in 9 of 14 pens); ours only on
+     a change.
    - Open, found by the conformance suite (2026-11-29): a fight doesn't
      repeat exactly. Two runs of one seeded setup in one process (a keen
      swordsman of the setup plugin against a restrained NPC) agreed to
