@@ -181,6 +181,27 @@ fn a_teammate_takes_the_players_side_whatever_its_factions_and_assistance() {
 
 #[test]
 #[ignore = "needs a headless GPU adapter to construct Engine; synthetic records only"]
+fn an_aggressive_teammate_doesnt_attack_the_player_unless_frenzied() {
+    let (_f, mut e) = fixture();
+    e.player.position = Vec3::ZERO;
+    // Aggressive, in no faction keeping the law: hostile to the player by
+    // `hostile_to`'s aggression rule (`factions.md`).
+    let stats = |aggression| {
+        Arc::new(CombatStats {
+            aggression,
+            ..CombatStats::default()
+        })
+    };
+    e.actor_mut(HELPER).unwrap().stats = stats(1);
+    assert!(e.would_attack_player(HELPER));
+    e.set_player_teammate(HELPER, true, true);
+    assert!(!e.would_attack_player(HELPER));
+    e.actor_mut(HELPER).unwrap().stats = stats(3);
+    assert!(e.would_attack_player(HELPER));
+}
+
+#[test]
+#[ignore = "needs a headless GPU adapter to construct Engine; synthetic records only"]
 fn a_teammates_blow_on_a_bystander_is_the_players_assault() {
     let (_f, mut e) = fixture();
     // The bandits keep the law here (a crime faction), the helper is theirs.

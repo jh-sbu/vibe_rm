@@ -246,7 +246,7 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today (18): rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (19): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
@@ -256,7 +256,7 @@ one more case:
   invisible one (autotest35); a torch and a shield out in a fight
   (`combat-conditions.md`); a fight going on after the sides are made
   allies; a follower-faction member taking on the player's attacker
-  (`followers.md`); a warlock given a staff fighting with it, its charge
+  and a teammate doing so (`followers.md`); a warlock given a staff fighting with it, its charge
   use not cut by `DestructionMod` (`staffs.md`). Failing, by step:
   - 5 (10): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
@@ -271,11 +271,10 @@ one more case:
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.
   - 7 (2): no potions at bleedout, no floor pickup.
-  - 8 (5): switching to whoever hits it, no new target when the old is
+  - 8 (4): switching to whoever hits it, no new target when the old is
     gone, turning on a friend of its own faction at the first hit; an
     aggressive NPC of no relation to the player attacking it (one seed of
-    two; `factions.md` keeps the rule for bandits); a teammate attacking
-    the player by that rule instead of taking the player's side.
+    two; `factions.md` keeps the rule for bandits).
   - Outside this plan (2): a staff's charge per cast (ours about 32 a
     firebolt, SE 11.6) and its casts sending no `OnSpellCast`
     (`staffs.md`).
@@ -290,7 +289,8 @@ one more case:
   reading (its unit tests stay). `critical-hits.md` has no SE reading;
   its suggested probe (`plans/autotest-survey.md`) would be the first.
   `shouts.md` reads NPCs' shouts only as `HasShout` after `AddShout`, not
-  in a fight. The harness's player stands 800 to 2000 from the fighters
+  in a fight. The teammate check found our teammates attacking the
+  player by the aggression rule (fixed 2026-12-01). The harness's player stands 800 to 2000 from the fighters
   (in SE, in a booth 3500 off or more), so checks whose fighters would go
   for it by the rule above make it a friend of their factions
   (`Watchers`).

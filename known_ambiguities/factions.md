@@ -107,6 +107,11 @@
   and didn't attack, before or after `SetAttackActorOnSight`. Ours would
   attack it: differs. Aggression 2 and 3 NPCs of no faction attacked the
   neutral player at once, as ours.
+- Teammates are spared the rule, its aggro radius too, unless frenzied
+  (aggression 3): "teammates don't attack the player" (below)
+  applied to every reason, not only an attack on sight. autotest21's
+  teammate (aggression 1, no faction) took the player's side; ours
+  attacked the player until 2026-12-01.
 - Open: what makes bandits (aggression 1, `BanditFaction`, which lists no
   enemy relation to `PlayerFaction` and tracks no crime) attack the player
   in the game, if not our rule. Kept until that is known; dropping the rule

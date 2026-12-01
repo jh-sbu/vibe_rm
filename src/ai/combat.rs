@@ -1996,7 +1996,8 @@ impl Engine {
     /// (`hostile_to`), or they are within its aggro radius and it neither keeps
     /// the law nor likes them, or it would fight its enemies and is in a
     /// faction the player is an enemy of, or the player is attacked on sight
-    /// (`known_ambiguities/factions.md`).
+    /// (`known_ambiguities/factions.md`). A teammate does none of this unless
+    /// frenzied (aggression 3); crime hostility still counts.
     pub(crate) fn would_attack_player(&mut self, r: FormId) -> bool {
         if self.player_dead() {
             return false;
@@ -2013,15 +2014,19 @@ impl Engine {
             self.faction_reaction(&stats.factions, &player_factions),
             Some(2 | 3)
         );
+        // Teammates don't attack the player (`factions.md`) unless frenzied.
+        let spared = self.is_player_teammate(r) && stats.aggression < 3;
         let aggro = stats.aggro_attack.is_some_and(|r| d < r)
             && !self.law_abiding(&stats.factions)
-            && !likes;
+            && !likes
+            && !spared;
         let enemy = stats.aggression >= 1
             && !likes
             && !self.is_player_teammate(r)
             && (self.in_player_enemy_faction(r, &stats.factions)
                 || self.factions.attacked_on_sight.contains(&PLAYER_REF));
-        aggro || enemy || self.hostile_to(&stats, &player_factions, true) || self.crime_hostile(r)
+        let hostile = !spared && self.hostile_to(&stats, &player_factions, true);
+        aggro || enemy || hostile || self.crime_hostile(r)
     }
 
     /// The nearest fight `helper` detects (either side of it) that it would join, and whom it would

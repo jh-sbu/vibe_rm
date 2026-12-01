@@ -1441,11 +1441,11 @@ fn helping_the_player() {
         (
             // SE: the teammate fighting the foe at the first reading, 2 s
             // after the attack (`GetCombatState` 1 each second after).
-            // Ours: the teammate (aggression 1, no faction) attacks the
-            // player itself, by `hostile_to`'s aggression rule, which
-            // doesn't spare teammates (`factions.md`).
+            // Ours joins at once since teammates are spared the aggression
+            // rule (`factions.md`; it attacked the player before, fixed
+            // 2026-12-01).
             "a teammate takes on the player's attacker within 2 s",
-            Expect::Fails("step 8"),
+            Expect::Passes,
             agrees(
                 mates
                     .iter()
