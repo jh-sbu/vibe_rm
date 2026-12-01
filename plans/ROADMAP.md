@@ -2372,6 +2372,10 @@ readings are applied (see Done; autotest23 and autotest24's on
      pick in `update_combat_spells`. Step 0 is done
      (`research/combat-ai.md`, `research/autotest31.md`); step 1 too
      (`src/ai/fight_harness.rs`, traces in `src/ai/fight_traces/`).
+     Step 2 done 2026-12-01: the blackboard (`src/ai/combat/blackboard.rs`)
+     holds what the engine wrote onto `Combat` each frame (target
+     guarding, bash, counter-bash, clear shot), gathered in one pass;
+     strict traces unchanged. Next: step 3a (melee actions).
      Revised 2026-11-29: SE's readings, not our current traces, are the
      reference. A conformance suite over many seeds (step 1b) gates the
      steps; the snapshots only report diffs. Probes that tell candidate

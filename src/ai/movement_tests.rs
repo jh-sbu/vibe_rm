@@ -323,7 +323,7 @@ fn an_archer_backs_off_facing_its_target() {
     a.exec.combat.as_mut().unwrap().away_to = Some(-Vec3::Y * 600.0);
     let before = a.exec.pos;
     with_world(|w| {
-        a.archer_step(0.1, w, Vec3::Y * 100.0, 100.0);
+        a.archer_step(0.1, w, Vec3::Y * 100.0, 100.0, &Default::default());
     });
     let velocity = a.exec.pos - before;
     assert!(velocity.y < 0.0);
@@ -361,7 +361,7 @@ fn melee_circling_turns_only_once_per_combat_step() {
         c.maneuver = maneuver;
         let rate = a.turn_rate();
         with_world(|w| {
-            a.combat_step(0.05, w, Vec3::Y * 100.0);
+            a.combat_step(0.05, w, Vec3::Y * 100.0, &Default::default());
         });
         assert!((a.exec.heading + 1.0 - rate * 0.05).abs() < 1e-5);
     }
@@ -411,14 +411,14 @@ fn a_charge_runs_and_a_flee_drops_any_sprint() {
     // Skyrim SE's fighters ran, not sprinted, to close 1500 and 2500
     // (autotest27).
     with_world(|w| {
-        a.combat_step(0.1, w, Vec3::Y * 1500.0);
+        a.combat_step(0.1, w, Vec3::Y * 1500.0, &Default::default());
     });
     assert!(!a.sprinting);
     assert!(a.speed > 0.0 && a.speed < 400.0);
     a.sprinting = true;
     a.exec.combat.as_mut().unwrap().fleeing = true;
     with_world(|w| {
-        a.combat_step(0.1, w, Vec3::Y * 1500.0);
+        a.combat_step(0.1, w, Vec3::Y * 1500.0, &Default::default());
     });
     assert!(!a.sprinting);
 }

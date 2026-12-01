@@ -38,6 +38,7 @@ pub struct CombatSpell {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::combat::Blackboard;
     use crate::ai::{Clips, combat::Combat, furniture::FurnitureWorld, nav::NavWorld};
     use crate::world::animation::{AnimationLibrary, BehaviorLibrary};
     use crate::world::skeleton::Skeleton;
@@ -101,13 +102,14 @@ mod tests {
     #[test]
     fn self_heal_ignores_enemy_distance_sight_and_facing_and_precedes_bow() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             actor.bow = true;
             let spell = healing(false);
             actor.combat_spell = Some(spell);
             let target = Vec3::new(0.0, -50_000.0, 0.0);
             assert_eq!(
-                actor.combat_step(0.01, world, target).as_deref(),
+                actor.combat_step(0.01, world, target, &board).as_deref(),
                 Some("BeginCastRight")
             );
             assert_eq!(actor.exec.heading, 0.0);
@@ -122,11 +124,12 @@ mod tests {
     #[test]
     fn concentration_progresses_in_quarter_second_landings_then_stops() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             let spell = healing(true);
             assert_eq!(
                 actor
-                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell)
+                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board)
                     .as_deref(),
                 Some("BeginCastRight")
             );
@@ -134,7 +137,7 @@ mod tests {
             actor.exec.combat.as_mut().unwrap().channel = 1.0;
             assert!(
                 actor
-                    .caster_step(0.5, world, Vec3::ZERO, 0.0, spell)
+                    .caster_step(0.5, world, Vec3::ZERO, 0.0, spell, &board)
                     .is_none()
             );
             assert_eq!(actor.casts.take().unwrap().landings, 2);
@@ -142,7 +145,7 @@ mod tests {
             // Its end is sent to the graph by the caster (none here).
             assert!(
                 actor
-                    .caster_step(1.0, world, Vec3::ZERO, 0.0, spell)
+                    .caster_step(1.0, world, Vec3::ZERO, 0.0, spell, &board)
                     .is_none()
             );
             assert_eq!(actor.casts.take().unwrap().landings, 2);
@@ -154,9 +157,10 @@ mod tests {
     #[test]
     fn queued_cast_keeps_original_spell_and_recipient_after_selection_changes() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             let spell = healing(false);
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell);
+            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
             actor.combat_spell = None;
             actor.exec.combat.as_mut().unwrap().target = FormId(99);
             let queued = actor.casts.take().unwrap();
@@ -168,6 +172,7 @@ mod tests {
     #[test]
     fn a_thrown_spell_is_cast_at_its_spell_fire_and_ends_with_its_clip() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             let spell = healing(false);
             let hand_cast = |phase| HandCast {
@@ -185,21 +190,21 @@ mod tests {
             actor.exec.combat.as_mut().unwrap().hand_cast = Some(hand_cast(HandPhase::Released));
             assert!(
                 actor
-                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell)
+                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board)
                     .is_none()
             );
             assert!(actor.casts.is_none());
             // The other hand's annotation isn't this one's.
             actor.spell_fire[RIGHT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell);
+            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
             assert!(actor.casts.is_none());
             actor.spell_fire[LEFT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell);
+            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
             assert_eq!(actor.casts.take().unwrap().target, FormId(1));
             let c = actor.exec.combat.as_ref().unwrap();
             assert_eq!(c.hand_cast.unwrap().phase, HandPhase::Fired);
             actor.hand_equipped[LEFT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell);
+            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
             let c = actor.exec.combat.as_ref().unwrap();
             assert!(c.hand_cast.is_none());
             assert!(c.cooldown > 0.0);
@@ -207,7 +212,7 @@ mod tests {
             // No SpellFire at all: nothing is cast.
             actor.exec.combat.as_mut().unwrap().hand_cast = Some(hand_cast(HandPhase::Released));
             for _ in 0..20 {
-                actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell);
+                actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
             }
             assert!(actor.casts.is_none());
             assert!(actor.exec.combat.as_ref().unwrap().hand_cast.is_none());
@@ -217,6 +222,7 @@ mod tests {
     #[test]
     fn a_ward_is_raised_towards_the_enemy_and_held() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             let ward = CombatSpell {
                 ward: true,
@@ -227,20 +233,20 @@ mod tests {
             let target = Vec3::new(0.0, -1000.0, 0.0);
             assert!(
                 actor
-                    .caster_step(0.1, world, target, 1000.0, ward)
+                    .caster_step(0.1, world, target, 1000.0, ward, &board)
                     .is_none()
             );
             assert!(actor.exec.heading != 0.0);
             actor.exec.heading = std::f32::consts::PI;
             assert_eq!(
                 actor
-                    .caster_step(0.1, world, target, 1000.0, ward)
+                    .caster_step(0.1, world, target, 1000.0, ward, &board)
                     .as_deref(),
                 Some("BeginCastRight")
             );
             assert_eq!(actor.exec.combat.as_ref().unwrap().channel, WARD_HOLD);
             actor.exec.combat.as_mut().unwrap().channel = 1.0;
-            actor.caster_step(0.5, world, target, 1000.0, ward);
+            actor.caster_step(0.5, world, target, 1000.0, ward, &board);
             let cast = actor.casts.take().unwrap();
             assert_eq!(cast.target, actor.ref_id);
             assert_eq!(cast.landings, 2);
@@ -250,6 +256,7 @@ mod tests {
     #[test]
     fn offensive_spell_still_requires_a_clear_shot() {
         with_world(|world| {
+            let board = Blackboard::default();
             let mut actor = actor();
             let spell = CombatSpell {
                 range: 1000.0,
@@ -258,14 +265,17 @@ mod tests {
             };
             assert!(
                 actor
-                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell)
+                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell, &board)
                     .is_none()
             );
             assert!(actor.casts.is_none());
-            actor.exec.combat.as_mut().unwrap().clear_shot = true;
+            let board = Blackboard {
+                clear_shot: true,
+                ..board
+            };
             assert_eq!(
                 actor
-                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell)
+                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell, &board)
                     .as_deref(),
                 Some("BeginCastRight")
             );
@@ -278,6 +288,7 @@ mod tests {
         use crate::ai::archery::Draw;
         for draw in [Draw::Drawing(1.0, 1.1), Draw::Loosed(0.2, false)] {
             with_world(|world| {
+                let board = Blackboard::default();
                 let mut actor = actor();
                 actor.bow = true;
                 actor.combat_spell = Some(healing(false));
@@ -286,7 +297,7 @@ mod tests {
                 actor.loose = true;
                 let target = Vec3::Y * 1000.0;
                 assert_eq!(
-                    actor.combat_step(0.01, world, target).as_deref(),
+                    actor.combat_step(0.01, world, target, &board).as_deref(),
                     Some("attackStop")
                 );
                 assert_eq!(actor.exec.combat.as_ref().unwrap().draw, Draw::Idle);
@@ -294,16 +305,19 @@ mod tests {
                 assert!(!actor.loose);
                 assert!(actor.casts.is_none());
                 assert_eq!(
-                    actor.combat_step(0.01, world, target).as_deref(),
+                    actor.combat_step(0.01, world, target, &board).as_deref(),
                     Some("BeginCastRight")
                 );
                 actor.casts.take();
                 actor.combat_spell = None;
                 let combat = actor.exec.combat.as_mut().unwrap();
                 combat.cooldown = 0.0;
-                combat.clear_shot = true;
+                let board = Blackboard {
+                    clear_shot: true,
+                    ..board
+                };
                 assert_eq!(
-                    actor.combat_step(0.01, world, target).as_deref(),
+                    actor.combat_step(0.01, world, target, &board).as_deref(),
                     Some("bowAttackStart")
                 );
                 assert!(matches!(
@@ -391,6 +405,7 @@ impl ActorRuntime {
         target: Vec3,
         dist: f32,
         spell: CombatSpell,
+        board: &super::combat::Blackboard,
     ) -> Option<String> {
         if let Some(h) = self.exec.combat.as_ref()?.hand_cast
             && !h.cast.spell.concentration
@@ -400,7 +415,7 @@ impl ActorRuntime {
         }
         let run = self.run_speed();
         let c = self.exec.combat.as_mut()?;
-        let in_range = spell.self_target || (dist < spell.range * 0.85 && c.clear_shot);
+        let in_range = spell.self_target || (dist < spell.range * 0.85 && board.clear_shot);
         if !in_range {
             if c.channel > 0.0 {
                 c.channel = 0.0;

@@ -208,6 +208,9 @@ pub struct Engine {
     pub(crate) combat_settings: std::cell::OnceCell<crate::ai::combat::CombatSettings>,
     /// Independently timed strength contributions of loaded combat members.
     pub(crate) combat_group_strengths: crate::ai::threat::GroupStrengths,
+    /// What each fighter knows of its fight, gathered once a frame
+    /// (`ai::combat::Blackboard`).
+    pub(crate) combat_boards: crate::ai::combat::Blackboards,
     /// Who detects the player, and the player's stealth points.
     pub(crate) detection: crate::detection::Detection,
     /// The player's health, and when they died (if they have).
@@ -738,6 +741,7 @@ impl Engine {
             knowledge: Default::default(),
             combat_settings: Default::default(),
             combat_group_strengths: Default::default(),
+            combat_boards: Default::default(),
             detection: Default::default(),
             player_blocking: false,
             player_body: None,

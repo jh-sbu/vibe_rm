@@ -1,6 +1,6 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: revised 2026-11-29.** Step 0 done (`research/combat-ai.md`;
+**Status: revised 2026-11-29; step 2 done 2026-12-01.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -305,6 +305,23 @@ one more case:
   (`target_guarding`, `bash`, `clear_shot`, `counter`). This step alone is
   a real refactor: it moves facts, decides nothing differently, and is
   checked with `VRM_STRICT=1`.
+- Done (2026-12-01): `src/ai/combat/blackboard.rs`. The engine gathers
+  every fighter's board in one pass (`gather_blackboards`) after the
+  frame's guards are decided and before held guards are lowered
+  (`update_guards` returns who means to counter-bash; `lower_guards` is
+  split out of it), into `Engine::combat_boards`; the next frame's
+  `combat_step`, `archer_step` and `caster_step` read it. It holds the
+  four facts above, now off `Combat`, and the target they are about (a
+  fight with a new target reads the defaults, as a new `Combat` did); a
+  knocked fighter keeps its bash, as before. The clear-shot raycasts
+  (`update_clear_shots`) moved into the gather, before `resolve_swings`
+  rather than after. A counter now lasts the one frame its board does
+  rather than until a guard takes it. The other facts listed above
+  (distances, fractions, held, staggered, incoming spells, the target
+  mid-swing) are still read where they are used: each moves onto the
+  board with the step whose actions read it, since gathering them before
+  the actor loop would read positions from before the loop moves anyone.
+  Strict harness traces identical, conformance suite unchanged.
 
 ### 3. Actions and a selector
 

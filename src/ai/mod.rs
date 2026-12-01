@@ -4399,7 +4399,11 @@ impl Engine {
                     match positions.get(&target) {
                         Some(&tp) => {
                             a.target_heading = headings.get(&target).copied().unwrap_or(0.0);
-                            let step = a.combat_step(dt, &mut world, tp);
+                            let board = combat::Blackboard::about(
+                                self.combat_boards.get(&a.ref_id),
+                                target,
+                            );
+                            let step = a.combat_step(dt, &mut world, tp, &board);
                             if let Some(ev) = step.as_deref().filter(|e| e.starts_with("BeginCast"))
                             {
                                 // A cast, its events already sent by the caster.
@@ -4621,10 +4625,11 @@ impl Engine {
         for r in lost {
             self.lose_target(r);
         }
-        self.update_guards(dt, &started);
+        let counters = self.update_guards(dt, &started);
+        self.gather_blackboards(&counters);
+        self.lower_guards(dt);
         self.resolve_swings(swings);
         self.update_bleedouts(dt);
-        self.update_clear_shots();
         self.loose_arrows();
         self.npc_casts();
         self.update_package_shouts();

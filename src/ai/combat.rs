@@ -15,6 +15,9 @@ use crate::world::inventory::{HandType, Inventory, LEFT, RIGHT};
 use crate::world::ragdoll::RagdollPose;
 use crate::world::template::{self, Sources};
 
+mod blackboard;
+pub(crate) use blackboard::{Blackboard, Blackboards};
+
 /// How often actors look for enemies (no source). Whom they notice is
 /// detection's (`crate::detection`).
 /// Skyrim.esm's `Unarmed` weapon: a fist's blows' source.
@@ -830,15 +833,7 @@ pub struct Combat {
     /// raised it (it may be busy finishing a swing or a stagger first).
     pub guard: f32,
     guard_shown: bool,
-    /// The target has its guard up (set by the engine each frame).
-    pub(crate) target_guarding: bool,
-    /// Whether it can bash (with a shield or a melee weapon out), what with
-    /// (set by the engine each frame), and whether to bash the swing coming at
-    /// it from behind its guard.
-    pub(crate) bash: Option<Bash>,
-    pub(crate) counter: bool,
-    /// Archers: where they are in their shot, and whether they have a clear line
-    /// to the target (set by the engine each frame).
+    /// Archers: where they are in their shot.
     pub(crate) draw: super::archery::Draw,
     /// Casters: seconds left of the concentration spell they are channelling,
     /// and the hand casting in the graph.
@@ -846,7 +841,6 @@ pub struct Combat {
     /// The channelled spell's `OnSpellCast` has gone out.
     pub(crate) channel_announced: bool,
     pub(crate) hand_cast: Option<super::casters::HandCast>,
-    pub(crate) clear_shot: bool,
     /// Wards: seconds the ward is still kept up after the last spell seen
     /// coming at it, and before another may be raised.
     pub(crate) ward_keep: f32,
@@ -953,7 +947,6 @@ impl Combat {
         self.swing = 0.0;
         self.guard = 0.0;
         self.guard_shown = false;
-        self.counter = false;
     }
 
     pub fn new(target: FormId) -> Combat {
@@ -975,14 +968,10 @@ impl Combat {
             cost: 0.0,
             guard: 0.0,
             guard_shown: false,
-            target_guarding: false,
-            bash: None,
-            counter: false,
             draw: Default::default(),
             channel: 0.0,
             channel_announced: false,
             hand_cast: None,
-            clear_shot: false,
             ward_keep: 0.0,
             ward_wait: 0.0,
             fleeing: false,
@@ -1397,9 +1386,15 @@ impl ActorRuntime {
     }
 
     /// Fight on: close in on the target at a run, face it, attack when in reach
-    /// (or run from it, fleeing). Returns the graph event of an attack started
-    /// this frame.
-    pub(crate) fn combat_step(&mut self, dt: f32, w: &mut World, target: Vec3) -> Option<String> {
+    /// (or run from it, fleeing), as its blackboard has the fight. Returns the
+    /// graph event of an attack started this frame.
+    pub(crate) fn combat_step(
+        &mut self,
+        dt: f32,
+        w: &mut World,
+        target: Vec3,
+        board: &Blackboard,
+    ) -> Option<String> {
         if self.exec.combat.as_ref().is_some_and(|c| c.fleeing) {
             self.sprinting = false;
         }
@@ -1472,9 +1467,9 @@ impl ActorRuntime {
         if c.guard > 0.0 {
             // A swing coming at it: bash it from behind the guard, in reach and
             // with the stamina.
-            if std::mem::take(&mut c.counter)
+            if board.counter
                 && c.guard_shown
-                && let Some(b) = c.bash.filter(|b| dist <= b.reach * self.scale)
+                && let Some(b) = board.bash.filter(|b| dist <= b.reach * self.scale)
             {
                 c.guard = 0.0;
                 c.guard_shown = false;
@@ -1525,13 +1520,13 @@ impl ActorRuntime {
                 self.loose = false;
                 return Some("attackStop".into());
             }
-            return self.caster_step(dt, w, target, dist, spell);
+            return self.caster_step(dt, w, target, dist, spell, board);
         }
         if self.bow {
-            return self.archer_step(dt, w, target, dist);
+            return self.archer_step(dt, w, target, dist, board);
         }
         if let Some(spell) = self.combat_spell {
-            return self.caster_step(dt, w, target, dist, spell);
+            return self.caster_step(dt, w, target, dist, spell, board);
         }
         if dist > reach * 0.85 {
             self.chase(dt, w, target, run);
@@ -1542,8 +1537,8 @@ impl ActorRuntime {
         self.speed = 0.0;
         self.state = State::Idle(1.0);
         let cooldown = c.cooldown;
-        let target_guarding = c.target_guarding;
-        let bash = c.bash.filter(|b| dist <= b.reach * self.scale);
+        let target_guarding = board.target_guarding;
+        let bash = board.bash.filter(|b| dist <= b.reach * self.scale);
         if cooldown > 0.0 {
             if !self.combat_maneuver(dt, w, target, false) {
                 self.turn_towards(to.normalize_or_zero(), dt);
@@ -2666,30 +2661,11 @@ impl Engine {
     /// Guards: actors raise theirs against a swing started at them (`started`:
     /// attacker, target), or now and then while waiting to strike, as their
     /// combat style's defensive side has them (less often without a shield);
-    /// they lower it after a while.
-    pub(crate) fn update_guards(&mut self, dt: f32, started: &[(FormId, FormId)]) {
+    /// they lower it after a while. Returns those that mean to bash back the
+    /// swing coming at their guard (for their blackboards).
+    pub(crate) fn update_guards(&mut self, dt: f32, started: &[(FormId, FormId)]) -> Vec<FormId> {
         let set = self.combat_settings();
-        // Who can bash, and what it costs them.
-        let bashers: Vec<(FormId, Option<Bash>)> = self
-            .cells
-            .values()
-            .flat_map(|rt| &rt.actors)
-            .filter(|a| a.knock.is_none() && a.exec.combat.is_some())
-            .map(|a| {
-                (
-                    a.ref_id,
-                    self.can_bash(a).then_some(Bash {
-                        cost: [set.bash_stamina, set.power_bash_stamina],
-                        reach: set.bash_reach,
-                    }),
-                )
-            })
-            .collect();
-        for (actor, bash) in bashers {
-            if let Some(c) = self.actor_mut(actor).and_then(|a| a.exec.combat.as_mut()) {
-                c.bash = bash;
-            }
-        }
+        let mut counters = Vec::new();
         // A swing started at a raised guard: bash it now and then (as the combat
         // style's bash attack / bash power attack multipliers have it).
         for &(attacker, target) in started {
@@ -2706,9 +2682,10 @@ impl Engine {
             else {
                 continue;
             };
-            let Some(a) = self.actor_ref(target).filter(|a| {
-                a.guarding() && a.exec.combat.as_ref().is_some_and(|c| c.bash.is_some())
-            }) else {
+            let Some(a) = self
+                .actor_ref(target)
+                .filter(|a| a.guarding() && self.can_bash(a))
+            else {
                 continue;
             };
             if swing & ATK_BASH != 0 {
@@ -2720,10 +2697,8 @@ impl Engine {
                 a.stats.bash_vs_attack
             };
             let roll = (self.rand() % 10_000) as f32 / 10_000.0;
-            if roll < chance
-                && let Some(c) = self.actor_mut(target).and_then(|a| a.exec.combat.as_mut())
-            {
-                c.counter = true;
+            if roll < chance {
+                counters.push(target);
             }
         }
         let mut want: Vec<(FormId, f32)> = Vec::new();
@@ -2804,20 +2779,14 @@ impl Engine {
                 a.set_guard(secs);
             }
         }
-        // Who has a guard up, for attackers choosing their blows.
-        let guarding: Vec<FormId> = self
-            .cells
-            .values()
-            .flat_map(|rt| &rt.actors)
-            .filter(|a| a.guarding())
-            .map(|a| a.ref_id)
-            .chain(self.player_blocking.then_some(PLAYER_REF))
-            .collect();
+        counters
+    }
+
+    /// Guards held for their time are lowered (after the fighters' blackboards
+    /// have seen them up this frame).
+    pub(crate) fn lower_guards(&mut self, dt: f32) {
         for rt in self.cells.values_mut() {
             for a in rt.actors.iter_mut() {
-                if let Some(c) = a.exec.combat.as_mut() {
-                    c.target_guarding = guarding.contains(&c.target);
-                }
                 let Some(c) = a.exec.combat.as_mut().filter(|c| c.guard > 0.0) else {
                     continue;
                 };
@@ -4104,7 +4073,7 @@ impl Engine {
                 arrow.as_ref().map(|x| x.ammo),
                 arrow.as_ref().map_or(0.0, |x| x.damage),
                 a.exec.combat.as_ref().map(|c| c.draw),
-                a.exec.combat.as_ref().is_some_and(|c| c.clear_shot)
+                self.combat_boards.get(&actor).is_some_and(|b| b.clear_shot)
             ));
         }
         let bash = self.actor_ref(actor).is_some_and(|a| self.can_bash(a));
@@ -4404,16 +4373,14 @@ mod hand_tests {
     use super::*;
 
     #[test]
-    fn knock_cancels_a_raised_guard_and_counterattack_but_keeps_target() {
+    fn knock_cancels_a_raised_guard_but_keeps_target() {
         let mut c = Combat::new(FormId(123));
         c.guard = 1.5;
         c.guard_shown = true;
-        c.counter = true;
         c.swing = 1.0;
         c.pause_for_knock();
         assert_eq!(c.target, FormId(123));
         assert!(!(c.guard > 0.0 && c.guard_shown));
-        assert!(!c.counter);
         assert!(!c.swinging());
     }
 

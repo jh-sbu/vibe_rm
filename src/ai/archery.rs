@@ -36,7 +36,7 @@ const STUCK_TIME: f32 = 60.0;
 const ARROW_MASS: f32 = 0.1;
 const MAX_STUCK: usize = 64;
 /// Height of the middle of an actor's body (its collision capsule) at scale 1.
-const CAPSULE_CENTRE: f32 = 60.0;
+pub(crate) const CAPSULE_CENTRE: f32 = 60.0;
 /// How far behind its point an arrow is drawn (flight models are 58 units long,
 /// head to nock): the head sinks into what it strikes.
 const ARROW_EMBED: f32 = 40.0;
@@ -328,6 +328,7 @@ impl ActorRuntime {
         w: &mut World,
         target: Vec3,
         dist: f32,
+        board: &super::combat::Blackboard,
     ) -> Option<String> {
         let run = self.run_speed();
         let pos = self.exec.pos;
@@ -354,7 +355,7 @@ impl ActorRuntime {
             self.chase_facing(dt, w, to, run, Some(target));
             return None;
         }
-        let in_range = dist < BOW_RANGE * 0.9 && c.clear_shot;
+        let in_range = dist < BOW_RANGE * 0.9 && board.clear_shot;
         if !in_range {
             // Lower the bow to move.
             if draw != Draw::Idle {
@@ -466,61 +467,6 @@ impl Engine {
         self.inventories
             .get(&actor)
             .is_some_and(|inv| wears_ammo_for(&self.lo, inv, weapon))
-    }
-
-    /// Whether each archer has a clear shot at its target's body: nothing but the
-    /// target along the line to it, nor along the edges of the spread cone (a
-    /// shot within the spread could clip what the line just passes).
-    pub(crate) fn update_clear_shots(&mut self) {
-        let spread = crate::ai::combat::gmst_f32(&self.lo, "fBowNPCSpreadAngle", 4.0).to_radians();
-        let edge = (spread * 0.5).tan();
-        let archers: Vec<(FormId, FormId, Vec3)> = self
-            .cells
-            .values()
-            .flat_map(|rt| &rt.actors)
-            .filter(|a| (a.bow || a.combat_spell.is_some()) && !a.dead)
-            .filter_map(|a| {
-                Some((
-                    a.ref_id,
-                    a.exec.combat.as_ref()?.target,
-                    a.exec.pos + Vec3::Z * 110.0 * a.scale,
-                ))
-            })
-            .collect();
-        for (archer, target, eye) in archers {
-            let aim = if target == PLAYER_REF {
-                Some(self.player.position + Vec3::Z * 20.0)
-            } else {
-                self.actor_ref(target)
-                    .map(|t| t.exec.pos + Vec3::Z * CAPSULE_CENTRE * t.scale)
-            };
-            let clear = aim.is_some_and(|aim| {
-                let to = aim - eye;
-                let (dir, dist) = (to.normalize_or_zero(), to.length());
-                let right = dir.cross(Vec3::Z).normalize_or(Vec3::X);
-                let up = right.cross(dir);
-                // The edge rays stop a little short: they pass beside the target,
-                // into the ground around it.
-                [
-                    (0.0, 0.0, 1.0),
-                    (edge, 0.0, 0.95),
-                    (-edge, 0.0, 0.95),
-                    (0.0, edge, 0.95),
-                    (0.0, -edge, 0.95),
-                ]
-                .iter()
-                .all(|&(r, u, reach)| {
-                    let d = (dir + right * r + up * u).normalize();
-                    match self.physics.raycast_excluding(eye, d, dist * reach, archer) {
-                        Some((_, owner)) => owner == Some(target),
-                        None => true,
-                    }
-                })
-            });
-            if let Some(c) = self.actor_mut(archer).and_then(|a| a.exec.combat.as_mut()) {
-                c.clear_shot = clear;
-            }
-        }
     }
 
     /// Loose an arrow from `from` towards `dir`.
