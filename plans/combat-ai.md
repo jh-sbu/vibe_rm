@@ -268,9 +268,9 @@ one more case:
     was moved 1200 off standing still for 15 s in one seed of two (SE
     closed in, never sprinting; ours never sprints either). Done
     2026-12-01: the four swing checks agree. The fighter standing still
-    wasn't the decisions': it stood overlapping a wall, which the
-    collision slide lets it move nowhere from (now marked outside the
-    plan, `plans/ROADMAP.md`).
+    wasn't the decisions': the check had placed it with a wall between
+    it and its target, and the collision slide held it against the wall
+    (both fixed 2026-12-02, `plans/ROADMAP.md`); the check agrees.
   - 3c (1): the bow-only archer's back-off not reliable.
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.

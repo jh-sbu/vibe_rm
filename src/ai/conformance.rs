@@ -1070,14 +1070,16 @@ fn assisting() {
 /// Closing in (`known_ambiguities/combat-movement.md`: autotest27): two
 /// fighters fighting, one moved 1200 off (the warehouse's room; SE moved
 /// them 1500 and 2500): the other closes, never sprinting (as the
-/// `IsSprinting` condition reads it).
+/// `IsSprinting` condition reads it). In open floor, as SE's were: the
+/// lane north from x 0 has nothing in it (placed at -600 and -450, the
+/// second landed in a wall the navmesh runs under, `NorRmBgWallSide01`).
 #[test]
 #[ignore = "requires installed Skyrim SE assets and a headless GPU"]
 fn closing_in() {
     let run = |seed| {
         let mut f = Fight::seeded(&[], seed);
-        let a = f.spawn("A", &npc("Level15Swordsman"), 0.0, -600.0);
-        let b = f.spawn("B", &npc("Level15Swordsman"), 0.0, -450.0);
+        let a = f.spawn("A", &npc("Level15Swordsman"), 0.0, -300.0);
+        let b = f.spawn("B", &npc("Level15Swordsman"), 0.0, -150.0);
         tough(&mut f, a);
         tough(&mut f, b);
         f.run(1.0);
@@ -1099,12 +1101,11 @@ fn closing_in() {
     let r: Vec<(Option<f32>, bool)> = SEEDS[..2].iter().map(|&s| run(s)).collect();
     verdict(&[(
         // SE: ran or walked to close 1500 and 2500, never sprinting. Ours
-        // never sprints, but in one seed of two stood still 15 s, its
-        // target 1200 off (2026-11-29): it stood overlapping a wall
-        // (`NorRmBgWallSide01`), and the collision slide lets an actor
-        // overlapping a wall move nowhere (`plans/ROADMAP.md`).
+        // never sprints. (Stuck 15 s in one seed of two, 2026-11-29: the
+        // fighters were placed with a wall between them, and the slide
+        // kept one against it; both fixed 2026-12-02.)
         "a fighter closes 1200 to its target without sprinting, within 15 s",
-        Expect::Fails("actors held by a wall they overlap (ROADMAP)"),
+        Expect::Passes,
         agrees(
             r.iter().all(|&(t, s)| t.is_some() && !s),
             format!("closed after, sprinted: {r:?}"),

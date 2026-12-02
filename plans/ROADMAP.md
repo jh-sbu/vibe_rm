@@ -2379,14 +2379,20 @@ readings are applied (see Done; autotest23 and autotest24's on
      a selector (`src/ai/combat/action.rs`); strikes decided by Offensive
      Mult at a swing's end and every 0.18 s (`melee-decisions.md`); the
      swing checks agree. Next: step 3b (guard and counter-bash).
-   - Open, found by the conformance suite's closing-in check (2026-12-01):
-     an actor overlapping a static collider can't move at all, even away
-     from it. In one seed the fighter stood against
-     `NorRmBgWallSide01` in `WarehouseFurniture` (its capsule inside the
-     wall's edge), its navmesh path running past the wall; each frame
-     `Physics::slide_actor` met the wall at time 0 and moved it nowhere,
-     for 15 s. How it came to overlap the wall (blows, `keep_clear`, the
-     spawn) wasn't traced.
+   - Found by the conformance suite's closing-in check (2026-12-01),
+     fixed 2026-12-02: an actor within the collision slide's 1-unit skin
+     of a wall couldn't slide along it. The cast met the wall at time 0
+     however it moved (a rounding's worth of push into the wall was
+     enough), so a fighter pressed against `NorRmBgWallSide01` in
+     `WarehouseFurniture` stood still for 15 s. `Physics::slide_actor` now
+     first pushes the capsule out to the skin of what it's within, then
+     casts. The check's fighters had also been placed with that wall
+     between them: the warehouse's navmesh runs under it (its triangles
+     trace the wall's outline but aren't cut out or flagged deleted), so
+     a path led straight through it and the fighter waited at its
+     corner. They now stand in a clear lane. Open: how SE's actors fare
+     where a navmesh runs under collision (this developer cell, or
+     elsewhere); ours walk into it and stop.
      Revised 2026-11-29: SE's readings, not our current traces, are the
      reference. A conformance suite over many seeds (step 1b) gates the
      steps; the snapshots only report diffs. Probes that tell candidate
