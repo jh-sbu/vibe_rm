@@ -4625,8 +4625,7 @@ impl Engine {
         for r in lost {
             self.lose_target(r);
         }
-        let counters = self.update_guards(dt, &started);
-        self.gather_blackboards(&counters);
+        self.gather_blackboards(&started);
         self.lower_guards(dt);
         self.resolve_swings(swings);
         self.update_bleedouts(dt);

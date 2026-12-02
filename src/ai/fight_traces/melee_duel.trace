@@ -6,51 +6,33 @@
   1.03 A targets B
   1.03 B drawn on
   1.03 B targets A
-  3.30 A guard on
-  3.60 A guard off
-  3.63 A swing on
-  4.07 B hit by A with IronMace
-  5.17 B hit by A with IronMace
-  5.83 A swing off
-  6.03 A swing on
-  6.17 B swing on
-  6.47 B hit by A with IronMace
-  6.53 A hit by B with Unarmed
-  7.27 B swing off
-  7.47 B guard on
-  7.57 B hit+blocked by A with IronMace
-  8.67 B hit+bash by A with IronMace
-  8.67 B guard off
-  9.77 B hit by A with IronMace
- 10.23 A swing off
- 10.47 B guard on
- 10.83 A swing on
- 11.13 B guard off
- 11.17 B swing on
- 11.53 A hit by B with Unarmed
- 11.73 A swing off
- 11.93 A swing on
- 12.37 B hit by A with IronMace
- 12.63 A hit by B with Unarmed
- 13.03 A swing off
- 13.23 A swing on
- 13.67 B hit by A with IronMace
- 13.73 A hit by B with Unarmed
- 14.77 B hit by A with IronMace
- 14.83 A hit by B with IronSword
- 15.43 A swing off
- 15.83 A swing on
- 15.93 A hit by B with IronSword
- 17.03 A hit by B with IronSword
- 17.60 B hit+power by A with IronMace
- 17.60 B dying
- 17.60 B dies
- 17.60 A combat state 0 at none
- 17.60 B combat state 0 at none
- 17.60 A swing off
- 17.60 A drawn off
- 17.60 A targets none
- 17.60 B swing off
- 17.60 B targets none
-end A health 0.576
+  2.80 A guard on
+  2.83 A guard off
+  2.87 A swing on
+  3.30 B hit by A with IronMace
+  3.70 B guard on
+  4.30 B guard off
+  4.40 B hit+bash by A with IronMace
+  4.87 A swing off
+  5.67 A swing on
+  6.10 B hit by A with IronMace
+  6.77 A swing off
+  6.97 B swing on
+  7.17 A swing on
+  7.33 A hit by B with IronSword
+  7.83 B hit+power by A with IronMace
+  8.07 B swing off
+  8.27 A swing off
+  8.37 B hit+power by A with IronMace
+  9.00 A swing on
+  9.43 B hit by A with IronMace
+  9.43 B dying
+  9.43 B dies
+  9.43 A combat state 0 at none
+  9.43 B combat state 0 at none
+  9.43 A swing off
+  9.43 A drawn off
+  9.43 A targets none
+  9.43 B targets none
+end A health 0.920
 end B health 0.000

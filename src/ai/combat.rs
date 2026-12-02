@@ -41,6 +41,10 @@ const SWING_TIME: f32 = 1.1;
 /// guard at full defensiveness. Tuned by eye: the game's own rule isn't documented.
 const BLOCK_CHANCE: f32 = 2.0;
 const GUARD_RATE: f32 = 0.6;
+/// Seconds a guard raised against a swing is held (at least, and up to this
+/// much more), and one raised while waiting. Tuned by eye.
+const BLOCK_SECONDS: (f32, f32) = (SWING_TIME * 0.9, 0.5);
+const WAITING_GUARD_SECONDS: (f32, f32) = (0.8, 0.8);
 
 /// Chance a strike is a bash rather than an attack, per point of its combat
 /// style's bash multiplier: against a raised guard (tuned by eye), and
@@ -1474,48 +1478,9 @@ impl ActorRuntime {
                 return None;
             }
         }
-        if c.guard > 0.0 {
-            // A swing coming at it: bash it from behind the guard, in reach and
-            // with the stamina.
-            if board.counter
-                && c.guard_shown
-                && let Some(b) = board.bash.filter(|b| dist <= b.reach * self.scale)
-            {
-                c.guard = 0.0;
-                c.guard_shown = false;
-                if let Some(g) = self.graph.as_mut() {
-                    g.set_variable("IsBlocking", 0.0);
-                }
-                let want_power = uniform(w.rand, 0.0, 1.0) < POWER_ATTACK_CHANCE;
-                if let Some(ev) = self.start_bash(b, want_power, w) {
-                    log::debug!("{} bashes back from its guard", self.ref_id);
-                    return Some(ev);
-                }
-                // Short of stamina: keep the guard up.
-                if let Some(c) = self.exec.combat.as_mut() {
-                    c.guard = 0.5;
-                    c.guard_shown = true;
-                }
-                if let Some(g) = self.graph.as_mut() {
-                    g.set_variable("IsBlocking", 1.0);
-                }
-            }
-            let c = self.exec.combat.as_mut()?;
-            // Guard up: stand facing the target (the engine lowers it). Ask the
-            // graph until it takes it.
-            if !c.guard_shown {
-                let shown = self.graph_event("blockStart", &mut w.clips);
-                if let Some(c) = self.exec.combat.as_mut() {
-                    c.guard_shown = shown;
-                }
-                if shown && let Some(g) = self.graph.as_mut() {
-                    g.set_variable("IsBlocking", 1.0);
-                }
-            }
-            self.speed = 0.0;
-            self.state = State::Idle(1.0);
-            self.turn_towards(to.normalize_or_zero(), dt);
-            return None;
+        // Guard: raised against a swing coming at it, held, or bashed back.
+        if let Some(step) = self.guard_step(dt, w, target, dist, board) {
+            return step;
         }
         // Shooting or casting: no melee action runs.
         if (self.bow || self.combat_spell.is_some())
@@ -2585,130 +2550,6 @@ impl Engine {
         // Blocking perks (Shield Wall...).
         let share = self.perk_entry_point(ep::MOD_PERCENT_BLOCKED, target, &[], share);
         Some((share * if power { set.power_mult } else { 1.0 }).min(0.85))
-    }
-
-    /// Guards: actors raise theirs against a swing started at them (`started`:
-    /// attacker, target), or now and then while waiting to strike, as their
-    /// combat style's defensive side has them (less often without a shield);
-    /// they lower it after a while. Returns those that mean to bash back the
-    /// swing coming at their guard (for their blackboards).
-    pub(crate) fn update_guards(&mut self, dt: f32, started: &[(FormId, FormId)]) -> Vec<FormId> {
-        let set = self.combat_settings();
-        let mut counters = Vec::new();
-        // A swing started at a raised guard: bash it now and then (as the combat
-        // style's bash attack / bash power attack multipliers have it).
-        for &(attacker, target) in started {
-            let Some(swing) = self
-                .actor_ref(attacker)
-                .and_then(|a| {
-                    a.exec
-                        .combat
-                        .as_ref()?
-                        .attack
-                        .and_then(|i| a.stats.attacks.get(i))
-                })
-                .map(|x| x.flags)
-            else {
-                continue;
-            };
-            let Some(a) = self
-                .actor_ref(target)
-                .filter(|a| a.guarding() && self.can_bash(a))
-            else {
-                continue;
-            };
-            if swing & ATK_BASH != 0 {
-                continue;
-            }
-            let chance = if swing & ATK_POWER != 0 {
-                a.stats.bash_vs_power
-            } else {
-                a.stats.bash_vs_attack
-            };
-            let roll = (self.rand() % 10_000) as f32 / 10_000.0;
-            if roll < chance {
-                counters.push(target);
-            }
-        }
-        let mut want: Vec<(FormId, f32)> = Vec::new();
-        for &(attacker, target) in started {
-            let Some(a) = self.actor_ref(target).filter(|a| {
-                a.knock.is_none()
-                    && a.exec
-                        .combat
-                        .as_ref()
-                        .is_some_and(|c| c.guard <= 0.0 && !c.swinging())
-            }) else {
-                continue;
-            };
-            let Some(chance) = self.block_chance(a, &set) else {
-                continue;
-            };
-            let Some(from) = self
-                .actor_ref(attacker)
-                .map(|x| x.exec.pos)
-                .or((attacker == PLAYER_REF).then_some(self.player.position))
-            else {
-                continue;
-            };
-            let facing = glam::Vec2::new(a.exec.heading.sin(), a.exec.heading.cos());
-            if facing
-                .angle_to((from - a.exec.pos).truncate().normalize_or_zero())
-                .abs()
-                > 1.0
-            {
-                continue;
-            }
-            let roll = (self.rand() % 10_000) as f32 / 10_000.0;
-            if roll < chance {
-                let secs = SWING_TIME * 0.9 + (self.rand() % 500) as f32 / 1000.0;
-                want.push((target, secs));
-            }
-        }
-        // Waiting in reach between its own swings, facing the target: now and
-        // then put the guard up.
-        let waiting: Vec<(FormId, f32)> = self
-            .cells
-            .values()
-            .flat_map(|rt| &rt.actors)
-            .filter(|a| a.knock.is_none())
-            .filter(|a| {
-                let Some(c) = a
-                    .exec
-                    .combat
-                    .as_ref()
-                    .filter(|c| c.guard <= 0.0 && !c.swinging() && c.waiting())
-                else {
-                    return false;
-                };
-                let target = if c.target == PLAYER_REF {
-                    Some(self.player.position)
-                } else {
-                    self.actor_ref(c.target).map(|t| t.exec.pos)
-                };
-                target.is_some_and(|t| {
-                    let to = (t - a.exec.pos).truncate();
-                    let facing = glam::Vec2::new(a.exec.heading.sin(), a.exec.heading.cos());
-                    to.length() < a.reach() * 1.5
-                        && facing.angle_to(to.normalize_or_zero()).abs() < 0.6
-                })
-            })
-            .filter_map(|a| Some((a.ref_id, self.block_chance(a, &set)?)))
-            .collect();
-        for (actor, chance) in waiting {
-            let roll = (self.rand() % 10_000) as f32 / 10_000.0;
-            if roll < chance * GUARD_RATE * dt {
-                let secs = 0.8 + (self.rand() % 800) as f32 / 1000.0;
-                want.push((actor, secs));
-            }
-        }
-        for (actor, secs) in want {
-            if let Some(a) = self.actor_mut(actor) {
-                log::debug!("{actor} raises its guard for {secs:.1}s");
-                a.set_guard(secs);
-            }
-        }
-        counters
     }
 
     /// Guards held for their time are lowered (after the fighters' blackboards

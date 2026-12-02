@@ -6,47 +6,37 @@
   1.03 B combat state 1 at Warlock
   1.03 B drawn on
   1.03 B targets Warlock
-  2.67 Warlock guard on
-  3.37 B swing on
-  3.73 Warlock hit+blocked by B with Unarmed
-  3.90 Warlock guard off
-  4.53 Warlock swing on
-  4.83 Warlock hit by B with Unarmed
-  5.57 B swing off
-  5.63 Warlock swing off
-  5.83 Warlock casts Flames
-  5.83 B hit by Warlock with Flames
-  5.97 B swing on
-  6.10 B hit by Warlock with Flames
-  6.13 Warlock swing on
-  6.33 Warlock hit by B with Unarmed
-  7.23 Warlock swing off
-  7.27 Warlock casts Flames
-  7.27 B hit by Warlock with Flames
-  7.30 Warlock swing on
-  7.43 Warlock hit by B with Unarmed
-  8.17 B swing off
-  8.37 B swing on
-  8.40 Warlock swing off
-  8.60 Warlock casts Flames
-  8.60 B hit by Warlock with Flames
-  8.63 Warlock swing on
-  8.73 Warlock hit by B with IronSword
-  9.47 B swing off
-  9.67 B swing on
-  9.73 Warlock swing off
- 10.00 Warlock casts Flames
- 10.00 B hit by Warlock with Flames
- 10.03 Warlock hit by B with Unarmed
- 10.03 Warlock swing on
- 10.20 B dying
- 10.20 B dies
- 10.20 Warlock swing off
- 10.20 Warlock drawn off
- 10.20 Warlock targets none
- 10.20 B swing off
- 10.20 B targets none
- 10.23 Warlock combat state 0 at none
- 10.23 B combat state 0 at none
-end Warlock health 0.933
+  2.37 Warlock swing on
+  2.63 B hit by Warlock with Unarmed
+  3.73 B hit by Warlock with Unarmed
+  4.37 B swing on
+  4.73 Warlock hit by B with Unarmed
+  5.47 B swing off
+  5.67 Warlock swing off
+  5.67 B swing on
+  5.90 Warlock casts Flames
+  5.90 B hit by Warlock with Flames
+  6.03 Warlock hit by B with Unarmed
+  6.17 B hit by Warlock with Flames
+  6.53 Warlock swing on
+  6.77 B swing off
+  6.80 B hit by Warlock with Unarmed
+  7.63 Warlock swing off
+  7.90 Warlock casts Flames
+  7.90 B hit by Warlock with Flames
+  7.93 Warlock swing on
+  8.50 B swing on
+  8.87 Warlock hit by B with IronSword
+  9.03 Warlock swing off
+  9.23 Warlock casts Flames
+  9.23 B hit by Warlock with Flames
+  9.37 B dying
+  9.37 B dies
+  9.37 Warlock drawn off
+  9.37 Warlock targets none
+  9.37 B swing off
+  9.37 B targets none
+  9.40 Warlock combat state 0 at none
+  9.40 B combat state 0 at none
+end Warlock health 0.961
 end B health 0.000

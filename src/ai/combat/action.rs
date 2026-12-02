@@ -3,6 +3,15 @@
 //! selector that runs the best-scoring one that applies, keeping a running
 //! one until it stops applying or another outranks it.
 //!
+//! Step 3b: guard. A swing started at a fighter that can block, facing it,
+//! has it raise its guard as readily as its combat style is defensive
+//! ([`ActorRuntime::guard_step`]); so, now and then, does waiting in reach
+//! between its strikes. Guarding outranks closing in and waiting, and a
+//! swing coming at a raised guard may be bashed back (a counter: a bash
+//! decided from behind the guard), as the style's bash attack and bash
+//! power attack multipliers have it. The rates are those `update_guards`
+//! used (`known_ambiguities/melee-decisions.md`).
+//!
 //! Step 3a: melee. A fighter out of reach approaches; in reach it waits,
 //! circling or backing off as its combat style has it (`combat_maneuver`),
 //! until a decision point, where it decides whether to strike. Decision
@@ -24,8 +33,8 @@
 use glam::Vec3;
 
 use super::{
-    ATK_BASH, ATK_POWER, BASH_CHANCE, BASH_VS_GUARD, Blackboard, Fights, POWER_ATTACK_CHANCE,
-    SWING_TIME, pick_weighted,
+    ATK_BASH, ATK_POWER, BASH_CHANCE, BASH_VS_GUARD, BLOCK_SECONDS, Blackboard, Fights, GUARD_RATE,
+    POWER_ATTACK_CHANCE, SWING_TIME, WAITING_GUARD_SECONDS, pick_weighted,
 };
 use crate::ai::{ActorRuntime, State, World, uniform};
 use crate::world::inventory::LEFT;
@@ -57,12 +66,16 @@ pub(crate) enum Melee {
     /// Strike: swing at the target, or bash it.
     Attack,
     Bash,
+    /// Hold its guard up, facing the target.
+    Guard,
 }
 
 /// What the melee actions' conditions read this frame.
 #[derive(Debug, Clone, Copy)]
 struct Facts {
     in_reach: bool,
+    /// Its guard is up (or raised this frame, the graph yet to take it).
+    guarding: bool,
     /// What it decided at a decision point this frame, if one came.
     decided: Option<Melee>,
 }
@@ -73,14 +86,17 @@ impl Melee {
             Melee::Approach => !f.in_reach,
             Melee::Wait => f.in_reach,
             Melee::Attack | Melee::Bash => f.in_reach && f.decided == Some(self),
+            Melee::Guard => f.guarding,
         }
     }
 
-    /// Higher outranks lower: a strike decided on is made at once; out of
+    /// Higher outranks lower: a strike decided on is made at once (from
+    /// behind a guard, a counter); a guard is held over closing in; out of
     /// reach, closing in comes before waiting.
     fn score(self) -> f32 {
         match self {
             Melee::Attack | Melee::Bash => 3.0,
+            Melee::Guard => 2.5,
             Melee::Approach => 2.0,
             Melee::Wait => 1.0,
         }
@@ -90,10 +106,16 @@ impl Melee {
 /// The action to run: the running one while it applies and nothing that
 /// applies outranks it, else the best-scoring one that applies.
 fn select(running: Option<Melee>, f: &Facts) -> Option<Melee> {
-    let best = [Melee::Attack, Melee::Bash, Melee::Approach, Melee::Wait]
-        .into_iter()
-        .filter(|a| a.applies(f))
-        .max_by(|a, b| a.score().total_cmp(&b.score()));
+    let best = [
+        Melee::Attack,
+        Melee::Bash,
+        Melee::Guard,
+        Melee::Approach,
+        Melee::Wait,
+    ]
+    .into_iter()
+    .filter(|a| a.applies(f))
+    .max_by(|a, b| a.score().total_cmp(&b.score()));
     match running.filter(|r| r.applies(f)) {
         Some(r) if best.is_none_or(|b| b.score() <= r.score()) => Some(r),
         _ => best,
@@ -125,7 +147,11 @@ impl ActorRuntime {
                 decided = Some(self.decide(w, dist, board));
             }
         }
-        let f = Facts { in_reach, decided };
+        let f = Facts {
+            in_reach,
+            guarding: false,
+            decided,
+        };
         let c = self.exec.combat.as_mut()?;
         let action = select(c.melee, &f);
         c.melee = action;
@@ -156,6 +182,148 @@ impl ActorRuntime {
                 }
             }
             Melee::Attack => self.start_attack(w, board),
+            // Not while its guard is down.
+            Melee::Guard => None,
+        }
+    }
+
+    /// Guard (before any other action but a strike under way, as a fighter
+    /// with a spell or a bow guards too): raise its guard against a swing
+    /// started at it, or now and then while waiting in reach; with it up,
+    /// hold it facing the target or bash the swing back. Some(event) if it
+    /// guarded this frame (the event of a counter-bash started), None if
+    /// its guard is down.
+    pub(in crate::ai) fn guard_step(
+        &mut self,
+        dt: f32,
+        w: &mut World,
+        target: Vec3,
+        dist: f32,
+        board: &Blackboard,
+    ) -> Option<Option<String>> {
+        let to = target - self.exec.pos;
+        let counter = self.guarding() && self.decide_counter(w, board);
+        self.decide_guard(dt, w, to, board);
+        let c = self.exec.combat.as_ref()?;
+        let f = Facts {
+            in_reach: dist <= self.reach() * 0.85,
+            guarding: c.guard > 0.0,
+            decided: counter.then_some(Melee::Bash),
+        };
+        let action = select(c.melee, &f).filter(|a| matches!(a, Melee::Guard | Melee::Bash))?;
+        if action == Melee::Bash {
+            // Bash the swing back, in reach and with the stamina; short of
+            // it, keep the guard up.
+            if let Some(b) = board.bash.filter(|b| dist <= b.reach * self.scale) {
+                let shown = c.guard_shown;
+                // Straight from the guard into the bash: no `blockStop`.
+                if let Some(c) = self.exec.combat.as_mut() {
+                    c.guard = 0.0;
+                    c.guard_shown = false;
+                }
+                if let Some(g) = self.graph.as_mut() {
+                    g.set_variable("IsBlocking", 0.0);
+                }
+                let want_power = uniform(w.rand, 0.0, 1.0) < POWER_ATTACK_CHANCE;
+                if let Some(ev) = self.start_bash(b, want_power, w) {
+                    log::debug!("{} bashes back from its guard", self.ref_id);
+                    if let Some(c) = self.exec.combat.as_mut() {
+                        c.melee = Some(Melee::Bash);
+                    }
+                    return Some(Some(ev));
+                }
+                if let Some(c) = self.exec.combat.as_mut() {
+                    c.guard = 0.5;
+                    c.guard_shown = shown;
+                }
+                if shown && let Some(g) = self.graph.as_mut() {
+                    g.set_variable("IsBlocking", 1.0);
+                }
+            }
+        }
+        let c = self.exec.combat.as_mut()?;
+        c.melee = Some(Melee::Guard);
+        // Guard up: stand facing the target (the engine lowers it). Ask the
+        // graph until it takes it.
+        if !c.guard_shown {
+            let shown = self.graph_event("blockStart", &mut w.clips);
+            if let Some(c) = self.exec.combat.as_mut() {
+                c.guard_shown = shown;
+            }
+            if shown && let Some(g) = self.graph.as_mut() {
+                g.set_variable("IsBlocking", 1.0);
+            }
+        }
+        self.speed = 0.0;
+        self.state = State::Idle(1.0);
+        self.turn_towards(to.normalize_or_zero(), dt);
+        Some(None)
+    }
+
+    /// Whether to bash back a swing coming at its raised guard: a swing,
+    /// not a bash, as readily as its combat style's bash attack (or bash
+    /// power attack) multiplier has it, if it can bash.
+    fn decide_counter(&mut self, w: &mut World, board: &Blackboard) -> bool {
+        if board.bash.is_none() {
+            return false;
+        }
+        let mut counter = false;
+        for flags in board.incoming.iter().filter_map(|i| i.flags) {
+            if flags & ATK_BASH != 0 {
+                continue;
+            }
+            let chance = if flags & ATK_POWER != 0 {
+                self.stats.bash_vs_power
+            } else {
+                self.stats.bash_vs_attack
+            };
+            counter |= uniform(w.rand, 0.0, 1.0) < chance;
+        }
+        counter
+    }
+
+    /// Raise its guard, if it's down and it isn't striking: against a swing
+    /// or cast started at it from ahead, with its block chance; else, now
+    /// and then while waiting in reach facing the target.
+    fn decide_guard(&mut self, dt: f32, w: &mut World, to: Vec3, board: &Blackboard) {
+        let Some(chance) = board.block_chance else {
+            return;
+        };
+        let reach = self.reach();
+        let Some(c) = self
+            .exec
+            .combat
+            .as_ref()
+            .filter(|c| c.guard <= 0.0 && !c.swinging())
+        else {
+            return;
+        };
+        let waiting = c.waiting();
+        let pos = self.exec.pos;
+        let facing = glam::Vec2::new(self.exec.heading.sin(), self.exec.heading.cos());
+        let ahead = |at: Vec3, within: f32| {
+            facing
+                .angle_to((at - pos).truncate().normalize_or_zero())
+                .abs()
+                <= within
+        };
+        let mut secs = None;
+        for i in board.incoming.iter().filter(|i| ahead(i.from, 1.0)) {
+            if uniform(w.rand, 0.0, 1.0) < chance {
+                secs = Some(BLOCK_SECONDS.0 + uniform(w.rand, 0.0, BLOCK_SECONDS.1));
+            }
+        }
+        if secs.is_none()
+            && waiting
+            && to.truncate().length() < reach * 1.5
+            && ahead(pos + to, 0.6)
+            && uniform(w.rand, 0.0, 1.0) < chance * GUARD_RATE * dt
+        {
+            secs = Some(WAITING_GUARD_SECONDS.0 + uniform(w.rand, 0.0, WAITING_GUARD_SECONDS.1));
+        }
+        if let Some(secs) = secs {
+            log::debug!("{} raises its guard for {secs:.1}s", self.ref_id);
+            self.set_guard(secs);
         }
     }
 
@@ -268,20 +436,36 @@ mod tests {
     fn the_selector_keeps_what_runs_unless_outranked() {
         let waiting = Facts {
             in_reach: true,
+            guarding: false,
             decided: None,
         };
         assert_eq!(select(None, &waiting), Some(Melee::Wait));
         assert_eq!(select(Some(Melee::Approach), &waiting), Some(Melee::Wait));
         let strike = Facts {
             in_reach: true,
+            guarding: false,
             decided: Some(Melee::Attack),
         };
         assert_eq!(select(Some(Melee::Wait), &strike), Some(Melee::Attack));
         let away = Facts {
             in_reach: false,
+            guarding: false,
             decided: None,
         };
         assert_eq!(select(Some(Melee::Wait), &away), Some(Melee::Approach));
+        // A guard is held over closing in; a counter outranks it.
+        let guard = Facts {
+            in_reach: false,
+            guarding: true,
+            decided: None,
+        };
+        assert_eq!(select(Some(Melee::Approach), &guard), Some(Melee::Guard));
+        let counter = Facts {
+            in_reach: true,
+            guarding: true,
+            decided: Some(Melee::Bash),
+        };
+        assert_eq!(select(Some(Melee::Guard), &counter), Some(Melee::Bash));
     }
 
     #[test]

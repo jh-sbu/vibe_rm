@@ -1,6 +1,7 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01.** Step 0 done (`research/combat-ai.md`;
+**Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01, 3b
+2026-12-02.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -361,6 +362,19 @@ one more case:
     0.24, 0.46, 0.69, 0.82 (SE 0.23, 0.57, 0.78, 0.95), keen median 1.100
     s, power 3.0%, 9 and 11 blows in 40 s at Offensive 0.
   - 3b. Guard and counter-bash, moving the decision out of `update_guards`.
+    Done 2026-12-02: `update_guards` is gone. Its decisions (raise the
+    guard against a swing or cast started at the fighter, now and then
+    while waiting, and bash a swing back from behind it) run in the
+    fighter's step (`ActorRuntime::guard_step`), from the swings started
+    at it and its block chance, now on the blackboard; `Melee::Guard`
+    outranks approaching and waiting, a counter-bash outranks it. Their
+    rates are unchanged and unread in SE
+    (`known_ambiguities/melee-decisions.md`; probe queued in ROADMAP).
+    Differences: a fighter whose step doesn't run (restrained, bleeding
+    out, AI off) no longer raises a guard; its draws come from the
+    actor loop's stream, not the engine's. A guard is still raised the
+    frame after the swing at it starts, and shown to attackers the frame
+    after that.
   - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
     `update_combat_shouts` (the threat ratio stays in `threat.rs`).

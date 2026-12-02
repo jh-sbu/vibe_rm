@@ -1,6 +1,7 @@
-# Melee decisions: when to strike, bashes and power attacks
+# Melee decisions: when to strike, guard, bash and power attack
 
-Implemented in `src/ai/combat/action.rs` (`plans/combat-ai.md` step 3a).
+Implemented in `src/ai/combat/action.rs` (`plans/combat-ai.md` steps 3a
+and 3b).
 
 ## Sources
 
@@ -54,6 +55,22 @@ multiplier 1) against an unarmed NPC held by `SetRestrained`
 - The `_MC_` attacks are kept for a fighter with a spell in its other
   hand: with a weapon or an empty hand there, the graph doesn't take them,
   and a power attack picked from them fell back to a basic one.
+- Guards (step 3b; the rules `update_guards` had, moved into the
+  fighter's step unchanged, with no SE reading of NPC blocking at all):
+  - A fighter that can block (humanoid, not bleeding out, no bow, not a
+    weapon in each hand; a shield, or a melee weapon out) has a block
+    chance of `CSGD` Defensive Mult × 2, at most 0.9, times
+    `fCombatBlockChanceWeaponMult` (Skyrim.esm) without a shield.
+  - Against each swing or cast started at it from within 1 radian of
+    ahead, guard down and not striking: it raises its guard with that
+    chance, for 0.99 to 1.49 s.
+  - Waiting in reach (within 1.5 × its reach, facing within 0.6 rad): it
+    raises it at block chance × 0.6 a second, for 0.8 to 1.6 s.
+  - A swing (not a bash) started at its raised guard, if it can bash: it
+    bashes back with chance its `CSME` bash attack multiplier (bash power
+    attack multiplier against a power attack).
+  - Guarding outranks closing in and waiting; a counter-bash outranks
+    the guard.
 
 ## Uncertain
 
@@ -65,5 +82,8 @@ multiplier 1) against an unarmed NPC held by `SetRestrained`
   staggered multiplier suggests a staggered target draws more). Only
   blows at an unarmed, held target were read.
 - The bash rates, and whether SE's short gaps were bashes at all.
+- Every guard rule above: how often SE's NPCs block, for how long, how
+  that follows Defensive Mult and a shield, and how often they bash back
+  (a probe is queued in `plans/ROADMAP.md`).
 - The swing's length is still `SWING_TIME` (1.1 s; SE 1.06 to 1.11 s),
   until step 4 takes it from the graph.

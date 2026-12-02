@@ -2378,7 +2378,17 @@ readings are applied (see Done; autotest23 and autotest24's on
      strict traces unchanged. Step 3a done 2026-12-01: melee actions and
      a selector (`src/ai/combat/action.rs`); strikes decided by Offensive
      Mult at a swing's end and every 0.18 s (`melee-decisions.md`); the
-     swing checks agree. Next: step 3b (guard and counter-bash).
+     swing checks agree. Step 3b done 2026-12-02: the guard and
+     counter-bash decisions moved from `update_guards` into the fighter's
+     step (`guard_step`), their rates unchanged. Next: step 3c (shoot and
+     cast).
+   - Queued, for `plans/combat-ai.md` (3b's rates, all tuned by eye):
+     an SE probe of NPC blocking. Swordsmen of our styles at Defensive
+     Mult 0 to 1, with a shield and with a weapon only, attacked by a
+     keen swordsman; read `IsBlocking` from their loggers (how often a
+     swing at them is blocked, how long the guard stays up, whether
+     they raise it between swings) and the bashes they make back, by
+     `CSME` bash attack multiplier.
    - Found by the conformance suite's closing-in check (2026-12-01),
      fixed 2026-12-02: an actor within the collision slide's 1-unit skin
      of a wall couldn't slide along it. The cast met the wall at time 0
