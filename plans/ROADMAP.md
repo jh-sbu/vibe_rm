@@ -2375,7 +2375,18 @@ readings are applied (see Done; autotest23 and autotest24's on
      Step 2 done 2026-12-01: the blackboard (`src/ai/combat/blackboard.rs`)
      holds what the engine wrote onto `Combat` each frame (target
      guarding, bash, counter-bash, clear shot), gathered in one pass;
-     strict traces unchanged. Next: step 3a (melee actions).
+     strict traces unchanged. Step 3a done 2026-12-01: melee actions and
+     a selector (`src/ai/combat/action.rs`); strikes decided by Offensive
+     Mult at a swing's end and every 0.18 s (`melee-decisions.md`); the
+     swing checks agree. Next: step 3b (guard and counter-bash).
+   - Open, found by the conformance suite's closing-in check (2026-12-01):
+     an actor overlapping a static collider can't move at all, even away
+     from it. In one seed the fighter stood against
+     `NorRmBgWallSide01` in `WarehouseFurniture` (its capsule inside the
+     wall's edge), its navmesh path running past the wall; each frame
+     `Physics::slide_actor` met the wall at time 0 and moved it nowhere,
+     for 15 s. How it came to overlap the wall (blows, `keep_clear`, the
+     spawn) wasn't traced.
      Revised 2026-11-29: SE's readings, not our current traces, are the
      reference. A conformance suite over many seeds (step 1b) gates the
      steps; the snapshots only report diffs. Probes that tell candidate

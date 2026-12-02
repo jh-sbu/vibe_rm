@@ -254,7 +254,7 @@ fn swinging() {
         (
             // SE: 6%, 23%, 57%, 78%, 95% chained at 0 to 1; within 0.15.
             "swings chained into the next as often as Offensive Mult says",
-            Expect::Fails("step 3a"),
+            Expect::Passes,
             agrees(
                 shares
                     .iter()
@@ -269,7 +269,7 @@ fn swinging() {
         (
             // SE: 1.06 to 1.11 s at Offensive 1 (autotest32, 33).
             "a keen swordsman's swings 1.04 to 1.13 s apart (the median)",
-            Expect::Fails("step 3a"),
+            Expect::Passes,
             agrees(
                 (1.04..=1.13).contains(&median),
                 format!("median {median:.3}"),
@@ -277,10 +277,9 @@ fn swinging() {
         ),
         (
             // SE: 19 of 689 blows (2.8%) at 0.25 to 1, not rising with it;
-            // 0.5 to 6% leaves room for this sample's ~160 blows. Ours,
-            // 7 to 10% from run to run.
+            // 0.5 to 6% leaves room for this sample's ~240 blows.
             "power attacks 0.5 to 6% of blows, Offensive 0.25 to 1",
-            Expect::Fails("step 3a"),
+            Expect::Passes,
             agrees(
                 (0.005..=0.06).contains(&power),
                 format!("{} of {} ({:.1}%)", all_power.0, all_power.1, 100.0 * power),
@@ -289,7 +288,7 @@ fn swinging() {
         (
             // SE: 4 to 10 blows in 40 s at Offensive 0 (7.4 a pen).
             "at Offensive 0, at most 12 blows in 40 s",
-            Expect::Fails("step 3a"),
+            Expect::Passes,
             agrees(
                 idle.iter().all(|&(n, _)| n <= 12),
                 format!("blows, first at: {idle:?}"),
@@ -1101,9 +1100,11 @@ fn closing_in() {
     verdict(&[(
         // SE: ran or walked to close 1500 and 2500, never sprinting. Ours
         // never sprints, but in one seed of two stood still 15 s, its
-        // target 1200 off (2026-11-29).
+        // target 1200 off (2026-11-29): it stood overlapping a wall
+        // (`NorRmBgWallSide01`), and the collision slide lets an actor
+        // overlapping a wall move nowhere (`plans/ROADMAP.md`).
         "a fighter closes 1200 to its target without sprinting, within 15 s",
-        Expect::Fails("step 3a"),
+        Expect::Fails("actors held by a wall they overlap (ROADMAP)"),
         agrees(
             r.iter().all(|&(t, s)| t.is_some() && !s),
             format!("closed after, sprinted: {r:?}"),

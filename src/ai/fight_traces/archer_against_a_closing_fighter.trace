@@ -6,29 +6,22 @@
   1.03 Archer targets B
   1.03 B drawn on
   1.03 B targets Archer
-  6.80 B swing on
-  7.17 Archer hit by B with Unarmed
-  7.33 B hit by Archer with HuntingBow
-  7.90 B swing off
-  8.87 B swing on
-  9.23 Archer hit by B with Unarmed
-  9.97 B swing off
- 10.23 B guard on
- 11.70 B guard off
- 11.80 B swing on
- 12.17 Archer hit by B with IronSword
- 12.90 B swing off
- 13.23 B swing on
- 13.60 Archer hit by B with IronSword
- 14.33 B swing off
- 15.33 B swing on
- 15.40 Archer hit+bash by B with IronSword
- 16.23 B swing off
- 17.40 B swing on
- 17.77 Archer hit by B with IronSword
- 18.50 B swing off
- 19.43 B swing on
- 19.80 Archer hit by B with Unarmed
- 20.53 B swing off
-end Archer health 0.585
+  8.03 B hit by Archer with HuntingBow
+  9.73 B swing on
+ 10.10 Archer hit by B with Unarmed
+ 11.20 Archer hit by B with IronSword
+ 11.93 B swing off
+ 12.77 B swing on
+ 13.13 Archer hit by B with IronSword
+ 14.23 Archer hit by B with IronSword
+ 14.97 B swing off
+ 16.37 B swing on
+ 16.73 Archer hit by B with Unarmed
+ 17.47 B swing off
+ 17.87 B swing on
+ 18.23 Archer hit by B with IronSword
+ 19.33 Archer hit by B with IronSword
+ 20.07 B swing off
+ 20.67 B swing on
+end Archer health 0.474
 end B health 0.807

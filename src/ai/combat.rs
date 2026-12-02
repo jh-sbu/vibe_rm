@@ -15,7 +15,9 @@ use crate::world::inventory::{HandType, Inventory, LEFT, RIGHT};
 use crate::world::ragdoll::RagdollPose;
 use crate::world::template::{self, Sources};
 
+mod action;
 mod blackboard;
+use action::Melee;
 pub(crate) use blackboard::{Blackboard, Blackboards};
 
 /// How often actors look for enemies (no source). Whom they notice is
@@ -40,14 +42,21 @@ const SWING_TIME: f32 = 1.1;
 const BLOCK_CHANCE: f32 = 2.0;
 const GUARD_RATE: f32 = 0.6;
 
-/// Chance a fighter in reach bashes rather than swings, per point of its combat
-/// style's bash multiplier: against a raised guard, and otherwise. Tuned by eye.
+/// Chance a strike is a bash rather than an attack, per point of its combat
+/// style's bash multiplier: against a raised guard (tuned by eye), and
+/// otherwise. Skyrim SE's swordsmen of bash multiplier 1 struck at an
+/// unguarded target at most 2% of gaps shorter than a swing
+/// (`research/autotest33.md`): that bounds the second
+/// (`known_ambiguities/melee-decisions.md`).
 const BASH_VS_GUARD: f32 = 0.6;
-const BASH_CHANCE: f32 = 0.08;
+const BASH_CHANCE: f32 = 0.02;
 
-/// Chance an attack is a power attack per point of combat style offensiveness
-/// (at most 60%). Tuned by eye, like the guard rates.
-const POWER_ATTACK_CHANCE: f32 = 0.6;
+/// Chance a strike is a power attack (or a bash a power bash), whatever its
+/// combat style's Offensive Mult; against a raised guard, times its `CSME`
+/// power attack blocking multiplier. Skyrim SE: 2 to 4% of blows at
+/// Offensive Mult 0.25 to 1, not rising with it (`research/autotest33.md`,
+/// `autotest32.md`; `known_ambiguities/melee-decisions.md`).
+const POWER_ATTACK_CHANCE: f32 = 0.03;
 
 /// Seconds the player holds the attack button for a power attack.
 const POWER_ATTACK_HOLD: f32 = 0.35;
@@ -816,6 +825,8 @@ pub struct Combat {
     unreachable: Option<Vec3>,
     /// Seconds until it may attack again, and left of the swing it is in.
     pub(crate) cooldown: f32,
+    /// The melee action running (`action`).
+    pub(crate) melee: Option<Melee>,
     pub(crate) maneuver: f32,
     maneuver_side: f32,
     maneuver_back: bool,
@@ -957,6 +968,7 @@ impl Combat {
             repath: 0.0,
             unreachable: None,
             cooldown: 0.8,
+            melee: None,
             maneuver: 0.0,
             maneuver_side: 1.0,
             maneuver_back: false,
@@ -987,6 +999,15 @@ impl Combat {
             ally_dialogue: 0.0,
             unseen: 0.0,
             last_seen: None,
+        }
+    }
+
+    /// Between its strikes: a melee fighter waiting in reach (`action`), or
+    /// another with a while to go before its next shot or cast.
+    pub(crate) fn waiting(&self) -> bool {
+        match self.melee {
+            Some(m) => m == Melee::Wait,
+            None => self.cooldown > 0.4,
         }
     }
 
@@ -1130,7 +1151,8 @@ impl ActorRuntime {
         c.strike_age = [f32::INFINITY; 2];
         c.cost = cost;
         c.swing = SWING_TIME * 0.8;
-        c.cooldown = SWING_TIME + uniform(w.rand, 0.4, 1.2);
+        // It decides again when the bash is over.
+        c.cooldown = c.swing;
         Some(self.stats.attacks[pick].event.clone())
     }
 
@@ -1408,7 +1430,6 @@ impl ActorRuntime {
         {
             return None;
         }
-        let reach = self.reach();
         if self.swimming {
             self.sprinting = false;
             self.chase(dt, w, target, self.run_speed());
@@ -1417,22 +1438,7 @@ impl ActorRuntime {
         // No sprint to charge: Skyrim SE's fighters ran to close 1500 and
         // 2500 units (autotest27), so nor are sprint attacks made.
         self.sprinting = false;
-        let run = self.run_speed();
         let pos = self.exec.pos;
-        // Those its hands can make (with none, as it did before it had
-        // hands: the right hand's weapon attacks).
-        let attacks: Vec<(usize, f32)> = self
-            .stats
-            .attacks
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| {
-                a.flags & ATK_BASH == 0
-                    && !a.event.to_ascii_lowercase().contains("sprint")
-                    && a.fits(self.hands, self.stats.bare_handed)
-            })
-            .map(|(i, a)| (i, a.chance.max(0.05)))
-            .collect();
         // Humanoids fight with their weapon out (the draw may not have been taken,
         // say mid-flinch: ask again).
         let humanoid = self.graph.as_ref().is_some_and(|g| g.project().humanoid());
@@ -1457,12 +1463,16 @@ impl ActorRuntime {
         }
         let to = target - pos;
         let dist = to.truncate().length();
+        // A strike under way runs to its end; at its end the fighter decides
+        // again in the same frame (a chained swing follows at once).
         if c.swing > 0.0 {
             c.swing -= dt;
-            self.speed = 0.0;
-            self.state = State::Idle(1.0);
-            self.turn_towards(to.normalize_or_zero(), dt * 0.5);
-            return None;
+            if c.swing > 0.0 {
+                self.speed = 0.0;
+                self.state = State::Idle(1.0);
+                self.turn_towards(to.normalize_or_zero(), dt * 0.5);
+                return None;
+            }
         }
         if c.guard > 0.0 {
             // A swing coming at it: bash it from behind the guard, in reach and
@@ -1476,8 +1486,7 @@ impl ActorRuntime {
                 if let Some(g) = self.graph.as_mut() {
                     g.set_variable("IsBlocking", 0.0);
                 }
-                let want_power =
-                    uniform(w.rand, 0.0, 1.0) < self.stats.offensive * POWER_ATTACK_CHANCE;
+                let want_power = uniform(w.rand, 0.0, 1.0) < POWER_ATTACK_CHANCE;
                 if let Some(ev) = self.start_bash(b, want_power, w) {
                     log::debug!("{} bashes back from its guard", self.ref_id);
                     return Some(ev);
@@ -1508,6 +1517,12 @@ impl ActorRuntime {
             self.turn_towards(to.normalize_or_zero(), dt);
             return None;
         }
+        // Shooting or casting: no melee action runs.
+        if (self.bow || self.combat_spell.is_some())
+            && let Some(c) = self.exec.combat.as_mut()
+        {
+            c.melee = None;
+        }
         // A restorative self spell can interrupt an archer's next shot too.
         if let Some(spell) = self.combat_spell.filter(|s| s.self_target) {
             if let Some(c) = self.exec.combat.as_mut()
@@ -1528,93 +1543,7 @@ impl ActorRuntime {
         if let Some(spell) = self.combat_spell {
             return self.caster_step(dt, w, target, dist, spell, board);
         }
-        if dist > reach * 0.85 {
-            self.chase(dt, w, target, run);
-            return None;
-        }
-        let c = self.exec.combat.as_mut()?;
-        // In reach: stand, face and strike.
-        self.speed = 0.0;
-        self.state = State::Idle(1.0);
-        let cooldown = c.cooldown;
-        let target_guarding = board.target_guarding;
-        let bash = board.bash.filter(|b| dist <= b.reach * self.scale);
-        if cooldown > 0.0 {
-            if !self.combat_maneuver(dt, w, target, false) {
-                self.turn_towards(to.normalize_or_zero(), dt);
-            }
-            return None;
-        }
-        let off = self.turn_towards(to.normalize_or_zero(), dt).abs();
-        if off > 0.35 || attacks.is_empty() {
-            return None;
-        }
-        // A bash, as readily as its combat style bashes: mostly to break a
-        // raised guard.
-        if let Some(b) = bash {
-            let chance = self.stats.bash
-                * if target_guarding {
-                    BASH_VS_GUARD
-                } else {
-                    BASH_CHANCE
-                };
-            if uniform(w.rand, 0.0, 1.0) < chance {
-                let want_power =
-                    uniform(w.rand, 0.0, 1.0) < self.stats.offensive * POWER_ATTACK_CHANCE;
-                if let Some(ev) = self.start_bash(b, want_power, w) {
-                    return Some(ev);
-                }
-            }
-        }
-        // A power attack now and then, as offensive as its combat style (more or
-        // less so against a raised guard) and if it has the stamina for one, else
-        // a basic one; then which, by their chances.
-        let is_power = |i: usize| self.stats.attacks[i].flags & ATK_POWER != 0;
-        let cost = |i: usize| self.power_cost * self.stats.attacks[i].stamina_mult;
-        let power_chance = (self.stats.offensive
-            * POWER_ATTACK_CHANCE
-            * if target_guarding {
-                self.stats.power_vs_guard
-            } else {
-                1.0
-            })
-        .clamp(0.0, 0.6);
-        let want_power = uniform(w.rand, 0.0, 1.0) < power_chance;
-        let kind: Vec<(usize, f32)> = attacks
-            .iter()
-            .copied()
-            .filter(|&(i, _)| {
-                is_power(i) == want_power && (!want_power || cost(i) <= self.exec.stamina)
-            })
-            .collect();
-        let attacks: Vec<(usize, f32)> = attacks
-            .iter()
-            .copied()
-            .filter(|&(i, _)| !is_power(i) || cost(i) <= self.exec.stamina)
-            .collect();
-        if attacks.is_empty() {
-            return None;
-        }
-        let pool = if kind.is_empty() { &attacks } else { &kind };
-        let pick = pick_weighted(pool, w)?;
-        let power = is_power(pick);
-        let cost = if power { cost(pick) } else { 0.0 };
-        let c = self.exec.combat.as_mut()?;
-        c.attack = Some(pick);
-        c.cost = cost;
-        c.struck = false;
-        c.strikes = 0;
-        c.strike_age = [f32::INFINITY; 2];
-        c.swing = SWING_TIME;
-        // A power attack takes longer to recover from.
-        c.cooldown = SWING_TIME
-            + uniform(w.rand, 0.3, 1.4)
-            + if power {
-                uniform(w.rand, 0.5, 1.0)
-            } else {
-                0.0
-            };
-        Some(self.stats.attacks[pick].event.clone())
+        self.melee_step(dt, w, target, dist, board)
     }
 }
 
@@ -2748,7 +2677,7 @@ impl Engine {
                     .exec
                     .combat
                     .as_ref()
-                    .filter(|c| c.guard <= 0.0 && !c.swinging() && c.cooldown > 0.4)
+                    .filter(|c| c.guard <= 0.0 && !c.swinging() && c.waiting())
                 else {
                     return false;
                 };

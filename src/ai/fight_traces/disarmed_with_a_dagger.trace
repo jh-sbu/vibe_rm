@@ -6,54 +6,44 @@
   1.03 A targets B
   1.03 B drawn on
   1.03 B targets A
-  3.20 A guard on
-  3.47 A guard off
-  3.50 A swing on
-  3.50 A disarmed
-  3.53 A holds none
-  4.50 B swing on
-  4.60 A swing off
-  4.87 A hit by B with IronSword
-  5.60 B swing off
-  5.80 A swing on
-  6.30 B hit by A with Unarmed
-  6.33 A holds IronDagger
-  6.70 B swing on
-  6.90 A swing off
-  7.07 A hit by B with IronSword
-  7.80 B swing off
-  8.20 B swing on
-  8.23 A swing on
-  8.27 A hit+bash by B with IronSword
-  8.27 A swing off
-  9.10 B swing off
-  9.90 B swing on
- 10.07 A swing on
- 10.27 A hit by B with IronSword
- 10.33 B hit by A with IronDagger
- 11.00 B swing off
- 11.17 A swing off
- 11.67 A swing on
- 11.83 B swing on
- 11.90 A hit+bash by B with IronSword
- 11.90 A swing off
- 12.73 B swing off
- 13.57 B swing on
- 13.70 A guard on
- 13.93 A hit+blocked by B with Unarmed
- 14.43 A guard off
- 14.47 A swing on
- 14.67 B swing off
- 14.73 B hit by A with IronDagger
- 15.33 B swing on
- 15.57 A swing off
- 15.70 A hit by B with Unarmed
- 16.27 A swing on
- 16.43 B swing off
- 16.53 B hit by A with IronDagger
- 17.37 A swing off
- 17.70 B swing on
- 17.73 A guard on
- 18.07 A hit+blocked by B with IronSword
-end A health 0.628
-end B health 0.794
+  3.30 A guard on
+  3.60 A guard off
+  3.63 A swing on
+  3.63 A disarmed
+  3.67 A holds none
+  4.73 A swing off
+  4.87 A guard on
+  5.90 A guard off
+  6.47 A holds IronDagger
+  7.00 A guard on
+  8.20 A guard off
+  8.30 A guard on
+  9.23 B guard on
+  9.57 A guard off
+  9.63 A swing on
+  9.70 B hit+bash by A with IronDagger
+  9.70 B guard off
+ 10.80 B hit by A with IronDagger
+ 11.63 A swing off
+ 11.77 B swing on
+ 11.97 A swing on
+ 12.13 A hit by B with IronSword
+ 12.23 B hit by A with IronDagger
+ 13.07 A swing off
+ 13.23 A hit by B with Unarmed
+ 13.67 A swing on
+ 13.93 B hit by A with IronDagger
+ 14.33 A hit by B with IronSword
+ 14.77 A swing off
+ 14.97 A swing on
+ 15.07 B swing off
+ 15.23 B hit by A with IronDagger
+ 16.07 A swing off
+ 16.37 A swing on
+ 16.63 B hit by A with IronDagger
+ 17.40 B swing on
+ 17.47 A swing off
+ 17.77 A hit by B with Unarmed
+ 18.63 A guard on
+end A health 0.748
+end B health 0.725

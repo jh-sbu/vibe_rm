@@ -1,6 +1,6 @@
 # Plan: restructure combat AI around evaluated options
 
-**Status: revised 2026-11-29; step 2 done 2026-12-01.** Step 0 done (`research/combat-ai.md`;
+**Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -266,7 +266,11 @@ one more case:
   - 3a (5): no chaining (keen gaps 2.17 s against 1.08), power attacks
     9%, 19 blows in 40 s at Offensive 0 against 7; a fighter whose target
     was moved 1200 off standing still for 15 s in one seed of two (SE
-    closed in, never sprinting; ours never sprints either).
+    closed in, never sprinting; ours never sprints either). Done
+    2026-12-01: the four swing checks agree. The fighter standing still
+    wasn't the decisions': it stood overlapping a wall, which the
+    collision slide lets it move nowhere from (now marked outside the
+    plan, `plans/ROADMAP.md`).
   - 3c (1): the bow-only archer's back-off not reliable.
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.
@@ -340,6 +344,22 @@ one more case:
     after a pause that grows as Offensive Mult falls (under 0.4 s at
     0.75, about 2 s at 0.25, often over 5 s at 0). Power attacks 2 to
     4% of blows, not rising with Offensive Mult.
+    Done 2026-12-01 (`src/ai/combat/action.rs`,
+    `known_ambiguities/melee-decisions.md`): the `Melee` actions Approach,
+    Wait, Attack and Bash, with conditions, scores and a selector; a
+    strike's end and a re-check every 0.18 s are decision points, where it
+    strikes with chance Offensive Mult (kept within 0.05 to 0.95). That
+    one interval fits SE's gap bins at all five Offensive Mults. A strike
+    is a bash at bash multiplier × 0.02 against an open target (bounded by
+    SE's short gaps; was 0.08) or × 0.6 against a guard; power attacks 3%
+    of attacks, not from Offensive Mult. `_MC_` attacks only with a spell
+    in the other hand (the graph refused them, turning power attacks into
+    basic ones). A swing's end decides in the same frame, so a chained
+    swing follows `SWING_TIME` on; a bash decides again at its end too.
+    Waiting fighters raise their guard by the Wait action rather than a
+    cooldown over 0.4 s. Maneuvers keep their rule. Swing checks: chained
+    0.24, 0.46, 0.69, 0.82 (SE 0.23, 0.57, 0.78, 0.95), keen median 1.100
+    s, power 3.0%, 9 and 11 blows in 40 s at Offensive 0.
   - 3b. Guard and counter-bash, moving the decision out of `update_guards`.
   - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
