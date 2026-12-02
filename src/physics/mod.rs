@@ -687,6 +687,28 @@ impl Physics {
         };
         let mut at = from.with_z(from.z + lift);
         let mut left = (to - from).with_z(0.0);
+        // Within the skin of something (or into it), a cast meets it at once
+        // whichever way it goes, even along it or away. So first out to the
+        // skin, across the ground: the casts then meet only what it comes
+        // nearer to. Into something deeper than a skin or two, it comes out
+        // a little a frame.
+        for _ in 0..4 {
+            let pose = Pose::from_translation(at);
+            let mut push = Vec3::ZERO;
+            let near = shape.compute_aabb(&pose).loosened(SKIN);
+            for (_, c) in qp.intersect_aabb_conservative(near) {
+                if let Ok(Some(k)) =
+                    rapier3d::parry::query::contact(&pose, &*shape.0, c.position(), c.shape(), SKIN)
+                    && k.dist < SKIN
+                {
+                    push -= k.normal1.with_z(0.0) * (SKIN + 0.01 - k.dist);
+                }
+            }
+            if push.length_squared() < 1e-6 {
+                break;
+            }
+            at += push.clamp_length_max(2.0 * SKIN);
+        }
         for _ in 0..3 {
             if left.length_squared() < 1e-4 {
                 break;
@@ -1657,6 +1679,55 @@ mod tests {
         // Clear of it: on to where it was going.
         let to = Vec3::new(40.0, 20.0, 0.0);
         assert!(p.slide_actor(c, Vec3::ZERO, to).distance(to) < 0.01);
+    }
+
+    #[test]
+    fn actors_against_a_wall_slide_along_it_and_step_away() {
+        let mut p = floor();
+        // A wall of two triangles across +Y at y = 100, as a model's
+        // collision mesh is. (The case that stuck an actor, against
+        // `NorRmBgWallSide01`, is replayed against the game's own mesh in
+        // `ai::fight_harness`.)
+        let v = vec![
+            Vec3::new(-500.0, 100.0, 0.0),
+            Vec3::new(500.0, 100.0, 0.0),
+            Vec3::new(500.0, 100.0, 300.0),
+            Vec3::new(-500.0, 100.0, 300.0),
+        ];
+        p.world.insert_collider(
+            ColliderBuilder::trimesh(v, vec![[0, 1, 2], [0, 2, 3]])
+                .unwrap()
+                .build(),
+            None,
+        );
+        let c = p.add_actor_capsule(Vec3::ZERO, 1.0, esp::FormId(0x1234));
+        p.step(1.0 / 60.0);
+        // Up against it, within the cast's skin (where the slide stops it,
+        // and a little nearer: 0.97 off, as the stuck actor was).
+        let wall = p.slide_actor(c, Vec3::ZERO, Vec3::new(0.0, 150.0, 0.0)) + Vec3::Y * 0.03;
+        // Along it with a trace of a push into it (what's left of a push
+        // slantwise once the part into the wall is taken off: a rounding's
+        // worth): along it, a frame's step, no further in.
+        let at = p.slide_actor(c, wall, wall + Vec3::new(-1.4, 6e-6, 0.0));
+        assert!(
+            at.x < wall.x - 1.0 && at.y <= wall.y + 0.01,
+            "{wall:?} {at:?}"
+        );
+        // Pressing on slantwise: the same.
+        let at = p.slide_actor(c, wall, wall + Vec3::new(-1.4, 12.0, 0.0));
+        assert!(
+            at.x < wall.x - 1.0 && at.y <= wall.y + 0.01,
+            "{wall:?} {at:?}"
+        );
+        // Straight along it, and away from it (out of the skin first: a
+        // few hundredths further off).
+        let along = wall + Vec3::new(10.0, 0.0, 0.0);
+        assert!(p.slide_actor(c, wall, along).distance(along) < 0.1);
+        let away = wall - Vec3::new(0.0, 10.0, 0.0);
+        assert!(p.slide_actor(c, wall, away).distance(away) < 0.1);
+        // Straight into it: no further in.
+        let into = p.slide_actor(c, wall, wall + Vec3::new(0.0, 10.0, 0.0));
+        assert!(into.y <= wall.y + 0.01 && into.x.abs() < 0.01, "{into:?}");
     }
 
     #[test]

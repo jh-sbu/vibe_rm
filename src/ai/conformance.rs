@@ -1597,3 +1597,24 @@ fn npc_staffs() {
         ),
     ]);
 }
+
+/// Not a reading of SE's: the closing-in check's fighter stood stuck for
+/// 15 s against `NorRmBgWallSide01` in the warehouse (2026-12-01), 0.97
+/// off its face with its way on along the face, each frame's slide
+/// meeting the wall at once and going nowhere. Replayed from where it
+/// stood, with its capsule.
+#[test]
+#[ignore = "requires installed Skyrim SE assets and a headless GPU"]
+fn a_fighter_against_the_warehouse_wall_slides_along_it() {
+    let mut f = Fight::seeded(&[], SEEDS[0]);
+    let a = f.spawn("A", &npc("Level15Swordsman"), 0.0, -600.0);
+    f.run(0.1);
+    let capsule = f.e.actor_ref(a).and_then(|x| x.capsule).unwrap();
+    let from = Vec3::new(2586.0542, 4636.675, 7168.0);
+    let slide = |by: Vec3| f.e.physics.slide_actor(capsule, from, from + by);
+    let at = slide(Vec3::new(-1.4003906, 12.253418, 0.0));
+    assert!(at.x < from.x - 1.0 && at.y <= from.y + 0.01, "{at:?}");
+    // Straight into the wall: no further.
+    let into = slide(Vec3::new(0.0, 12.0, 0.0));
+    assert!(into.y <= from.y + 0.01, "{into:?}");
+}
