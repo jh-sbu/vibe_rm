@@ -50,3 +50,28 @@ autotest27's loop never saw it drawn. Ours reads drawn as the draw starts,
 not 0.6 s in: differs, open (`plans/ROADMAP.md`). Swim
 state prevents automatic draws.
 
+## Archers backing off (autotest31)
+
+Skyrim SE (`research/autotest31.md`, BowBlade): a bow-only archer of
+`csHumanMissile` (`CSCR` Fallback Mult 0.65) starting 100 from a level 1
+swordsman was 261 to 273 off when its bow came out, within 0.6 s of the
+fight starting, in all three pens. Nothing later was read: how long it
+backs off, how often again, or from how close.
+
+Chosen (`src/ai/combat/action/ranged.rs`, `plans/combat-ai.md` step 3c):
+an archer decides whether to fall back at the melee decision points
+(`melee-decisions.md`): every 0.18 s between shots and at a shot's end,
+with chance its Fallback Mult, while its target is within 450 (at scale 1;
+tuned by eye, no reading). Falling back, it decides again at each whether
+to go on, with the same chance, so a fall-back lasts a few re-checks (0.5
+s on average at 0.65) unless it gets where it was going, up to 600 off.
+It backs off facing its target, at its back-run speed. The old rule (a
+chance a second of Fallback Mult × 2, between shots only, then all the way)
+often had it draw first, and held it backing off from a faster pursuer.
+The conformance check reads the distance when its bow is out: 296 to 740
+in three seeds, past SE's 273 in two.
+
+Uncertain: the 450 line; whether SE's fall-back is a run facing away
+rather than a back-run (SE's archer gained about 170 in 0.6 s, a run's
+pace, while ours backs off at about 200 a second); whether casters fall
+back too (ours don't: their step never did, and no SE reading has one).

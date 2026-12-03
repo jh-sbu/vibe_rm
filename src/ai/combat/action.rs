@@ -39,6 +39,9 @@ use super::{
 use crate::ai::{ActorRuntime, State, World, uniform};
 use crate::world::inventory::LEFT;
 
+mod ranged;
+pub(crate) use ranged::Ranged;
+
 /// Seconds between a waiting fighter's decisions whether to strike.
 pub(crate) const RECHECK: f32 = 0.18;
 
@@ -72,7 +75,7 @@ pub(crate) enum Melee {
 
 /// What the melee actions' conditions read this frame.
 #[derive(Debug, Clone, Copy)]
-struct Facts {
+pub(crate) struct Facts {
     in_reach: bool,
     /// Its guard is up (or raised this frame, the graph yet to take it).
     guarding: bool,
@@ -80,7 +83,41 @@ struct Facts {
     decided: Option<Melee>,
 }
 
-impl Melee {
+/// An action a selector picks from: the conditions it applies under (the
+/// facts its kind reads this frame) and how it ranks.
+pub(crate) trait Action: Copy + PartialEq + 'static {
+    type Facts;
+    /// Every action of the kind.
+    const ALL: &'static [Self];
+    fn applies(self, f: &Self::Facts) -> bool;
+    /// Higher outranks lower.
+    fn score(self) -> f32;
+}
+
+/// The action to run: the running one while it applies and nothing that
+/// applies outranks it, else the best-scoring one that applies.
+pub(crate) fn select<A: Action>(running: Option<A>, f: &A::Facts) -> Option<A> {
+    let best = A::ALL
+        .iter()
+        .copied()
+        .filter(|a| a.applies(f))
+        .max_by(|a, b| a.score().total_cmp(&b.score()));
+    match running.filter(|r| r.applies(f)) {
+        Some(r) if best.is_none_or(|b| b.score() <= r.score()) => Some(r),
+        _ => best,
+    }
+}
+
+impl Action for Melee {
+    type Facts = Facts;
+    const ALL: &'static [Melee] = &[
+        Melee::Attack,
+        Melee::Bash,
+        Melee::Guard,
+        Melee::Approach,
+        Melee::Wait,
+    ];
+
     fn applies(self, f: &Facts) -> bool {
         match self {
             Melee::Approach => !f.in_reach,
@@ -90,9 +127,9 @@ impl Melee {
         }
     }
 
-    /// Higher outranks lower: a strike decided on is made at once (from
-    /// behind a guard, a counter); a guard is held over closing in; out of
-    /// reach, closing in comes before waiting.
+    /// A strike decided on is made at once (from behind a guard, a
+    /// counter); a guard is held over closing in; out of reach, closing in
+    /// comes before waiting.
     fn score(self) -> f32 {
         match self {
             Melee::Attack | Melee::Bash => 3.0,
@@ -100,25 +137,6 @@ impl Melee {
             Melee::Approach => 2.0,
             Melee::Wait => 1.0,
         }
-    }
-}
-
-/// The action to run: the running one while it applies and nothing that
-/// applies outranks it, else the best-scoring one that applies.
-fn select(running: Option<Melee>, f: &Facts) -> Option<Melee> {
-    let best = [
-        Melee::Attack,
-        Melee::Bash,
-        Melee::Guard,
-        Melee::Approach,
-        Melee::Wait,
-    ]
-    .into_iter()
-    .filter(|a| a.applies(f))
-    .max_by(|a, b| a.score().total_cmp(&b.score()));
-    match running.filter(|r| r.applies(f)) {
-        Some(r) if best.is_none_or(|b| b.score() <= r.score()) => Some(r),
-        _ => best,
     }
 }
 
@@ -155,6 +173,7 @@ impl ActorRuntime {
         let c = self.exec.combat.as_mut()?;
         let action = select(c.melee, &f);
         c.melee = action;
+        c.ranged = None;
         if decided == Some(Melee::Wait) {
             c.cooldown = RECHECK;
         }

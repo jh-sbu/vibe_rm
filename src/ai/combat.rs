@@ -17,7 +17,7 @@ use crate::world::template::{self, Sources};
 
 mod action;
 mod blackboard;
-use action::Melee;
+use action::{Melee, Ranged};
 pub(crate) use blackboard::{Blackboard, Blackboards};
 
 /// How often actors look for enemies (no source). Whom they notice is
@@ -829,8 +829,11 @@ pub struct Combat {
     unreachable: Option<Vec3>,
     /// Seconds until it may attack again, and left of the swing it is in.
     pub(crate) cooldown: f32,
-    /// The melee action running (`action`).
+    /// The melee or ranged action running (`action`), and seconds to a
+    /// ranged fighter's next decision point.
     pub(crate) melee: Option<Melee>,
+    pub(crate) ranged: Option<Ranged>,
+    pub(crate) decide_in: f32,
     pub(crate) maneuver: f32,
     maneuver_side: f32,
     maneuver_back: bool,
@@ -848,7 +851,7 @@ pub struct Combat {
     /// raised it (it may be busy finishing a swing or a stagger first).
     pub guard: f32,
     guard_shown: bool,
-    /// Archers: where they are in their shot.
+    /// Archers: where they are in their shot (`archery`).
     pub(crate) draw: super::archery::Draw,
     /// Casters: seconds left of the concentration spell they are channelling,
     /// and the hand casting in the graph.
@@ -973,6 +976,8 @@ impl Combat {
             unreachable: None,
             cooldown: 0.8,
             melee: None,
+            ranged: None,
+            decide_in: 0.0,
             maneuver: 0.0,
             maneuver_side: 1.0,
             maneuver_back: false,
@@ -1482,31 +1487,8 @@ impl ActorRuntime {
         if let Some(step) = self.guard_step(dt, w, target, dist, board) {
             return step;
         }
-        // Shooting or casting: no melee action runs.
-        if (self.bow || self.combat_spell.is_some())
-            && let Some(c) = self.exec.combat.as_mut()
-        {
-            c.melee = None;
-        }
-        // A restorative self spell can interrupt an archer's next shot too.
-        if let Some(spell) = self.combat_spell.filter(|s| s.self_target) {
-            if let Some(c) = self.exec.combat.as_mut()
-                && c.draw != super::archery::Draw::Idle
-            {
-                // Lower an interrupted bow before casting. Returning to it
-                // must draw a new arrow, rather than release the old timer.
-                c.draw = super::archery::Draw::Idle;
-                self.arrow_release = false;
-                self.loose = false;
-                return Some("attackStop".into());
-            }
-            return self.caster_step(dt, w, target, dist, spell, board);
-        }
-        if self.bow {
-            return self.archer_step(dt, w, target, dist, board);
-        }
-        if let Some(spell) = self.combat_spell {
-            return self.caster_step(dt, w, target, dist, spell, board);
+        if self.bow || self.combat_spell.is_some() {
+            return self.ranged_step(dt, w, target, dist, board);
         }
         self.melee_step(dt, w, target, dist, board)
     }

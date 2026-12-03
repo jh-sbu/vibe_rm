@@ -1,7 +1,7 @@
 # Plan: restructure combat AI around evaluated options
 
 **Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01, 3b
-2026-12-02.** Step 0 done (`research/combat-ai.md`;
+2026-12-02, 3c 2026-12-03.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -247,7 +247,7 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today (19): rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (20): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
@@ -258,7 +258,8 @@ one more case:
   (`combat-conditions.md`); a fight going on after the sides are made
   allies; a follower-faction member taking on the player's attacker
   and a teammate doing so (`followers.md`); a warlock given a staff fighting with it, its charge
-  use not cut by `DestructionMod` (`staffs.md`). Failing, by step:
+  use not cut by `DestructionMod` (`staffs.md`); a bow-only archer backed
+  off before its bow is out (step 3c). Failing, by step:
   - 5 (10): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
@@ -272,7 +273,11 @@ one more case:
     wasn't the decisions': the check had placed it with a wall between
     it and its target, and the collision slide held it against the wall
     (both fixed 2026-12-02, `plans/ROADMAP.md`); the check agrees.
-  - 3c (1): the bow-only archer's back-off not reliable.
+  - 3c (1): the bow-only archer's back-off not reliable. Done
+    2026-12-03: the check now reads the distance when the bow is out, as
+    autotest31 did (it had read it at 1.5 s, when a pursuer faster than
+    a back-run had closed again), past 250 in three seeds; it agrees, and
+    the old rule fails it.
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
   - 6a (1): a held Vigilant warding a held warlock's spells.
   - 7 (2): no potions at bleedout, no floor pickup.
@@ -376,6 +381,22 @@ one more case:
     frame after the swing at it starts, and shown to attackers the frame
     after that.
   - 3c. Shoot and cast, moving `archer_step` and `caster_step`.
+    Done 2026-12-03 (`src/ai/combat/action/ranged.rs`): the `Ranged`
+    actions Approach, FallBack, Wait, Shoot and Cast, picked by the
+    selector, now shared with melee through an `Action` trait. How a shot
+    is drawn and loosed stays in `archery.rs` (`start_shot`, `shot_step`,
+    `lower_bow`), how a spell is cast in `casters.rs` (`cast_step`,
+    `stop_channel`). Leaving a shot lowers the bow, a frame to itself, so
+    a heal wanted mid-draw still goes through `attackStop` first; leaving
+    a channel stops it. Casting is unchanged (the casters' traces didn't
+    move). Falling back is decided at the melee decision points with
+    chance `CSCR` Fallback Mult, and re-decided at each while under way,
+    in place of a chance a second tuned by eye (`FALLBACK_RATE` gone;
+    `known_ambiguities/combat-movement.md`). The archer's trace: its
+    first hit at 9.4 s rather than 15.4 s, one arrow landed rather than
+    two, 0.63 health left rather than 0.78 (it backs off in short
+    bursts and shoots between them, rather than running a long way off
+    now and then, and a back-run doesn't outpace a run).
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
     `update_combat_shouts` (the threat ratio stays in `threat.rs`).
 

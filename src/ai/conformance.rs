@@ -460,8 +460,9 @@ fn archery() {
         f.run_until(15.0, |f| f.weapon(a) == Some(sword))
             .then(|| f.distance(a, o))
     };
-    // A bow-only archer with the swordsman in reach: how far it gets in
-    // 1.5 s.
+    // A bow-only archer with the swordsman in reach: how far off it is
+    // when its bow is out (as autotest31 read it: the distance at the
+    // change from sheathed to drawn), within 1.5 s.
     let back = |seed| {
         let mut f = Fight::seeded(&[], seed);
         let a = f.spawn("Archer", &npc("ArcherOnly"), 0.0, -50.0);
@@ -470,11 +471,11 @@ fn archery() {
         tough(&mut f, o);
         f.run(1.0);
         f.fight(a, o, true);
-        f.run(1.5);
-        f.distance(a, o)
+        f.run_until(1.5, |f| f.e.actor_ref(a).is_some_and(|x| x.weapon_out))
+            .then(|| f.distance(a, o))
     };
     let at: Vec<Option<f32>> = SEEDS[..2].iter().map(|&s| switch(s)).collect();
-    let off: Vec<f32> = SEEDS[..2].iter().map(|&s| back(s)).collect();
+    let off: Vec<Option<f32>> = SEEDS.iter().map(|&s| back(s)).collect();
     verdict(&[
         (
             // SE: the sword at 132 to 164 off, 5.7 to 6.7 s in.
@@ -486,11 +487,15 @@ fn archery() {
             ),
         ),
         (
-            // SE: 261 to 273 off within 0.6 s. Ours, not always
-            // (`archer_step`'s fallback, tuned by eye).
-            "a bow-only archer backs off past 200 within 1.5 s",
-            Expect::Fails("step 3c"),
-            agrees(off.iter().all(|&d| d > 200.0), format!("{off:?}")),
+            // SE: 261 to 273 off when its bow was out, within 0.6 s. It
+            // backs off before drawing (step 3c: a decision point at once,
+            // at Fallback Mult 0.65).
+            "a bow-only archer is past 250 off when its bow is out, within 1.5 s",
+            Expect::Passes,
+            agrees(
+                off.iter().all(|d| d.is_some_and(|d| d > 250.0)),
+                format!("at {}", times(&off)),
+            ),
         ),
     ]);
 }

@@ -320,10 +320,14 @@ fn equipped_armor_draw_state_and_perks_refresh_npc_movement() {
 fn an_archer_backs_off_facing_its_target() {
     let mut a = actor();
     a.exec.combat = Some(combat::Combat::new(FormId(3)));
-    a.exec.combat.as_mut().unwrap().away_to = Some(-Vec3::Y * 600.0);
+    let c = a.exec.combat.as_mut().unwrap();
+    c.away_to = Some(-Vec3::Y * 600.0);
+    // Between decision points: backing off goes on.
+    c.decide_in = 1.0;
     let before = a.exec.pos;
     with_world(|w| {
-        a.archer_step(0.1, w, Vec3::Y * 100.0, 100.0, &Default::default());
+        a.bow = true;
+        a.ranged_step(0.1, w, Vec3::Y * 100.0, 100.0, &Default::default());
     });
     let velocity = a.exec.pos - before;
     assert!(velocity.y < 0.0);

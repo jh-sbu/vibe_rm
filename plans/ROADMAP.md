@@ -916,8 +916,9 @@ game each piece unlocks.
   `known_ambiguities/power-bash.md`
   Console `pbash`; `cstats` shows the bash multipliers
 - Bows: archers (NPCs wielding a bow) close in until within range with a clear line,
-  then stand (backing off between shots from a target close in, as readily as
-  their combat style's fallback multiplier, `CSCR`), draw through the graph
+  then stand (backing off from a target close in, in short bursts decided
+  every 0.18 s between shots as readily as their combat style's fallback
+  multiplier, `CSCR`), draw through the graph
   (`bowAttackStart`), hold to aim and loose
   (`attackRelease`); the arrow flies at the clip's `arrowRelease`, aimed over its drop
   at the target's body within `fBowNPCSpreadAngle`. Arrows are their ammo's projectile
@@ -2380,8 +2381,20 @@ readings are applied (see Done; autotest23 and autotest24's on
      Mult at a swing's end and every 0.18 s (`melee-decisions.md`); the
      swing checks agree. Step 3b done 2026-12-02: the guard and
      counter-bash decisions moved from `update_guards` into the fighter's
-     step (`guard_step`), their rates unchanged. Next: step 3c (shoot and
-     cast).
+     step (`guard_step`), their rates unchanged. Step 3c done 2026-12-03:
+     shooting and casting are `Ranged` actions under the same selector
+     (`src/ai/combat/action/ranged.rs`); archers fall back at the melee
+     decision points with chance `CSCR` Fallback Mult, re-decided while
+     under way (`combat-movement.md`), and the back-off check agrees.
+     Next: step 3d (flee and shouts).
+   - Found by the conformance suite (2026-12-03): its fights aren't
+     deterministic from run to run. The swing check's chained shares
+     (one seed each) came out 0.20 to 0.33 at Offensive Mult 0.25 and
+     0.37 to 0.43 at 0.5 across runs of the same tree, so it fails now
+     and then (it did at 3b's commit too); the staff checks' charge
+     spent varies too. Find what the seeded harness still takes from
+     outside its seed (model loads, threads, wall-clock budgets), then
+     give the swing check more seeds or blows.
    - Queued, for `plans/combat-ai.md` (3b's rates, all tuned by eye):
      an SE probe of NPC blocking. Swordsmen of our styles at Defensive
      Mult 0 to 1, with a shield and with a weapon only, attacked by a

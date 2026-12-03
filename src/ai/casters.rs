@@ -85,6 +85,20 @@ mod tests {
         test(&mut world);
     }
 
+    /// The ranged actions' turn of a fighter casting `spell`.
+    fn step(
+        actor: &mut ActorRuntime,
+        dt: f32,
+        world: &mut World,
+        target: Vec3,
+        dist: f32,
+        spell: CombatSpell,
+        board: &Blackboard,
+    ) -> Option<String> {
+        actor.combat_spell = Some(spell);
+        actor.ranged_step(dt, world, target, dist, board)
+    }
+
     fn healing(concentration: bool) -> CombatSpell {
         CombatSpell {
             spell: FormId(4),
@@ -128,26 +142,16 @@ mod tests {
             let mut actor = actor();
             let spell = healing(true);
             assert_eq!(
-                actor
-                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board)
-                    .as_deref(),
+                step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board).as_deref(),
                 Some("BeginCastRight")
             );
             assert!(actor.casts.is_none());
             actor.exec.combat.as_mut().unwrap().channel = 1.0;
-            assert!(
-                actor
-                    .caster_step(0.5, world, Vec3::ZERO, 0.0, spell, &board)
-                    .is_none()
-            );
+            assert!(step(&mut actor, 0.5, world, Vec3::ZERO, 0.0, spell, &board).is_none());
             assert_eq!(actor.casts.take().unwrap().landings, 2);
             assert_eq!(actor.exec.combat.as_ref().unwrap().channel, 0.5);
             // Its end is sent to the graph by the caster (none here).
-            assert!(
-                actor
-                    .caster_step(1.0, world, Vec3::ZERO, 0.0, spell, &board)
-                    .is_none()
-            );
+            assert!(step(&mut actor, 1.0, world, Vec3::ZERO, 0.0, spell, &board).is_none());
             assert_eq!(actor.casts.take().unwrap().landings, 2);
             assert_eq!(actor.exec.combat.as_ref().unwrap().channel, 0.0);
             assert!(actor.exec.combat.as_ref().unwrap().cooldown > 0.0);
@@ -160,7 +164,7 @@ mod tests {
             let board = Blackboard::default();
             let mut actor = actor();
             let spell = healing(false);
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
+            step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board);
             actor.combat_spell = None;
             actor.exec.combat.as_mut().unwrap().target = FormId(99);
             let queued = actor.casts.take().unwrap();
@@ -188,23 +192,19 @@ mod tests {
                 },
             };
             actor.exec.combat.as_mut().unwrap().hand_cast = Some(hand_cast(HandPhase::Released));
-            assert!(
-                actor
-                    .caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board)
-                    .is_none()
-            );
+            assert!(step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board).is_none());
             assert!(actor.casts.is_none());
             // The other hand's annotation isn't this one's.
             actor.spell_fire[RIGHT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
+            step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board);
             assert!(actor.casts.is_none());
             actor.spell_fire[LEFT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
+            step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board);
             assert_eq!(actor.casts.take().unwrap().target, FormId(1));
             let c = actor.exec.combat.as_ref().unwrap();
             assert_eq!(c.hand_cast.unwrap().phase, HandPhase::Fired);
             actor.hand_equipped[LEFT] = true;
-            actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
+            step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board);
             let c = actor.exec.combat.as_ref().unwrap();
             assert!(c.hand_cast.is_none());
             assert!(c.cooldown > 0.0);
@@ -212,7 +212,7 @@ mod tests {
             // No SpellFire at all: nothing is cast.
             actor.exec.combat.as_mut().unwrap().hand_cast = Some(hand_cast(HandPhase::Released));
             for _ in 0..20 {
-                actor.caster_step(0.1, world, Vec3::ZERO, 0.0, spell, &board);
+                step(&mut actor, 0.1, world, Vec3::ZERO, 0.0, spell, &board);
             }
             assert!(actor.casts.is_none());
             assert!(actor.exec.combat.as_ref().unwrap().hand_cast.is_none());
@@ -231,22 +231,16 @@ mod tests {
             };
             // Behind it: it turns first.
             let target = Vec3::new(0.0, -1000.0, 0.0);
-            assert!(
-                actor
-                    .caster_step(0.1, world, target, 1000.0, ward, &board)
-                    .is_none()
-            );
+            assert!(step(&mut actor, 0.1, world, target, 1000.0, ward, &board).is_none());
             assert!(actor.exec.heading != 0.0);
             actor.exec.heading = std::f32::consts::PI;
             assert_eq!(
-                actor
-                    .caster_step(0.1, world, target, 1000.0, ward, &board)
-                    .as_deref(),
+                step(&mut actor, 0.1, world, target, 1000.0, ward, &board).as_deref(),
                 Some("BeginCastRight")
             );
             assert_eq!(actor.exec.combat.as_ref().unwrap().channel, WARD_HOLD);
             actor.exec.combat.as_mut().unwrap().channel = 1.0;
-            actor.caster_step(0.5, world, target, 1000.0, ward, &board);
+            step(&mut actor, 0.5, world, target, 1000.0, ward, &board);
             let cast = actor.casts.take().unwrap();
             assert_eq!(cast.target, actor.ref_id);
             assert_eq!(cast.landings, 2);
@@ -264,9 +258,16 @@ mod tests {
                 ..healing(false)
             };
             assert!(
-                actor
-                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell, &board)
-                    .is_none()
+                step(
+                    &mut actor,
+                    0.1,
+                    world,
+                    Vec3::Y * 100.0,
+                    100.0,
+                    spell,
+                    &board
+                )
+                .is_none()
             );
             assert!(actor.casts.is_none());
             let board = Blackboard {
@@ -274,9 +275,16 @@ mod tests {
                 ..board
             };
             assert_eq!(
-                actor
-                    .caster_step(0.1, world, Vec3::Y * 100.0, 100.0, spell, &board)
-                    .as_deref(),
+                step(
+                    &mut actor,
+                    0.1,
+                    world,
+                    Vec3::Y * 100.0,
+                    100.0,
+                    spell,
+                    &board
+                )
+                .as_deref(),
                 Some("BeginCastRight")
             );
             assert_eq!(actor.casts.take().unwrap().target, FormId(3));
@@ -392,36 +400,25 @@ pub(crate) struct HandCast {
 }
 
 impl ActorRuntime {
-    /// A caster's turn: close in until within the spell's range with a clear
-    /// line, then stand facing the target and cast: a throw now and then, or
-    /// a concentration spell channelled a while. Humanoids cast with a hand
-    /// in their graph (`crate::casting` has the events), once their hands
-    /// are drawn; a throw is cast at its release clip's `SpellFire`. Returns
-    /// `BeginCastRight` / `BeginCastLeft` when a cast starts (already sent).
-    pub(crate) fn caster_step(
+    /// The Cast action's turn (`combat::action`), in range: stand facing the
+    /// target and cast, a throw or a concentration spell channelled a
+    /// while, once its last cast's pause is over; or carry on with the one
+    /// under way. Humanoids cast with a hand in their graph
+    /// (`crate::casting` has the events), once their hands are drawn; a
+    /// throw is cast at its release clip's `SpellFire`, wherever its target
+    /// has gone. Returns `BeginCastRight` / `BeginCastLeft` when a cast
+    /// starts (already sent).
+    pub(crate) fn cast_step(
         &mut self,
         dt: f32,
         w: &mut World,
         target: Vec3,
-        dist: f32,
         spell: CombatSpell,
-        board: &super::combat::Blackboard,
     ) -> Option<String> {
         if let Some(h) = self.exec.combat.as_ref()?.hand_cast
             && !h.cast.spell.concentration
         {
             self.throw_step(dt, w, target, h);
-            return None;
-        }
-        let run = self.run_speed();
-        let c = self.exec.combat.as_mut()?;
-        let in_range = spell.self_target || (dist < spell.range * 0.85 && board.clear_shot);
-        if !in_range {
-            if c.channel > 0.0 {
-                c.channel = 0.0;
-                self.stop_hand_cast();
-            }
-            self.chase(dt, w, target, run);
             return None;
         }
         self.speed = 0.0;
@@ -511,6 +508,15 @@ impl ActorRuntime {
             }
             .into(),
         )
+    }
+
+    /// Stop channelling a concentration spell (or a ward): the cast is
+    /// over in the graph.
+    pub(crate) fn stop_channel(&mut self) {
+        if let Some(c) = self.exec.combat.as_mut().filter(|c| c.channel > 0.0) {
+            c.channel = 0.0;
+            self.stop_hand_cast();
+        }
     }
 
     /// Into the graph's casting state (ignored there already), then the

@@ -7,8 +7,7 @@ use std::sync::Arc;
 use esp::{FormId, LoadOrder};
 use glam::{Mat4, Quat, Vec3};
 
-use super::combat::{arrived_away, place_away};
-use super::{ActorRuntime, State, World, uniform};
+use super::{ActorRuntime, World, uniform};
 use crate::engine::{Engine, PLAYER_REF};
 use crate::render::{GpuModel, Instance};
 
@@ -19,12 +18,10 @@ const AMMO_NON_BOLT: u32 = 0x4;
 const IRON_ARROW: FormId = FormId(0x1397D);
 /// Archers shoot from up to this far, with a clear line to the target.
 pub(crate) const BOW_RANGE: f32 = 2000.0;
-/// Archers back off from a target closer than this (at scale 1), as many times a
-/// second as their combat style's fallback multiplier times the rate (tuned by
-/// eye), to somewhere up to `FALLBACK_STEP` away.
-const FALLBACK_RANGE: f32 = 450.0;
-const FALLBACK_RATE: f32 = 2.0;
-const FALLBACK_STEP: f32 = 600.0;
+/// Archers may back off from a target closer than this (at scale 1; tuned by
+/// eye), to somewhere up to `FALLBACK_STEP` away (`combat::action`).
+pub(crate) const FALLBACK_RANGE: f32 = 450.0;
+pub(crate) const FALLBACK_STEP: f32 = 600.0;
 /// Seconds to draw a bow at speed 1 (`Bow_DrawNock` until it is held drawn).
 pub(crate) const DRAW_TIME: f32 = 1.07;
 /// Seconds from `attackRelease` to the graph's `arrowRelease`, if it never comes.
@@ -319,67 +316,23 @@ pub(crate) fn segment_distance(a: Vec3, b: Vec3, c: Vec3, d: Vec3) -> (f32, f32)
 }
 
 impl ActorRuntime {
-    /// An archer's turn: close in until in range with a clear shot, then stand
-    /// facing the target, draw, hold a moment to aim, and loose. Returns the
-    /// graph event to send.
-    pub(crate) fn archer_step(
-        &mut self,
-        dt: f32,
-        w: &mut World,
-        target: Vec3,
-        dist: f32,
-        board: &super::combat::Blackboard,
-    ) -> Option<String> {
-        let run = self.run_speed();
-        let pos = self.exec.pos;
-        let close = dist < FALLBACK_RANGE * self.scale;
-        let fallback = self.stats.fallback;
+    /// Start a shot, facing the target: nock and draw (`bowAttackStart`),
+    /// to be held a moment to aim.
+    pub(crate) fn start_shot(&mut self, w: &mut World) -> Option<String> {
+        let hold = DRAW_TIME / self.bow_speed + uniform(w.rand, 0.2, 0.9);
         let c = self.exec.combat.as_mut()?;
-        let draw = c.draw;
-        // Backing off from a target close in: between shots, now and then.
-        if c.away_to.is_some_and(|t| arrived_away(pos, t, target)) {
-            c.away_to = None;
-        }
-        if c.away_to.is_none()
-            && close
-            && draw == Draw::Idle
-            && uniform(w.rand, 0.0, 1.0) < fallback * FALLBACK_RATE * dt
-        {
-            c.away_to = place_away(w, pos, target, FALLBACK_STEP);
-            c.repath = 0.0;
-            if c.away_to.is_some() {
-                log::debug!("{} backs off from its target", self.ref_id);
-            }
-        }
-        if let Some(to) = c.away_to {
-            self.chase_facing(dt, w, to, run, Some(target));
-            return None;
-        }
-        let in_range = dist < BOW_RANGE * 0.9 && board.clear_shot;
-        if !in_range {
-            // Lower the bow to move.
-            if draw != Draw::Idle {
-                c.draw = Draw::Idle;
-                return Some("attackStop".into());
-            }
-            self.chase(dt, w, target, run);
-            return None;
-        }
-        if draw == Draw::Idle && c.cooldown > 0.0 && self.combat_maneuver(dt, w, target, true) {
-            return None;
-        }
-        self.speed = 0.0;
-        self.state = State::Idle(1.0);
-        let to = (target - self.exec.pos).normalize_or_zero();
-        let off = self.turn_towards(to, dt).abs();
+        // The last release's clip raises arrowRelease more than once.
+        self.arrow_release = false;
+        c.draw = Draw::Drawing(0.0, hold);
+        Some("bowAttackStart".into())
+    }
+
+    /// A shot under way, `off` radians off facing the target: loosed
+    /// (`attackRelease`) once drawn, held and aimed; the arrow flies at the
+    /// graph's `arrowRelease`. The bow is lowered again a moment after.
+    pub(crate) fn shot_step(&mut self, dt: f32, w: &mut World, off: f32) -> Option<String> {
         let c = self.exec.combat.as_mut()?;
-        match draw {
-            Draw::Idle if c.cooldown <= 0.0 && off < 0.5 => {
-                // The last release's clip raises arrowRelease more than once.
-                self.arrow_release = false;
-                c.draw = Draw::Drawing(0.0, DRAW_TIME / self.bow_speed + uniform(w.rand, 0.2, 0.9));
-                Some("bowAttackStart".into())
-            }
+        match c.draw {
             Draw::Idle => None,
             Draw::Drawing(t, hold) => {
                 let t = t + dt;
@@ -406,6 +359,19 @@ impl ActorRuntime {
                 None
             }
         }
+    }
+
+    /// Lower a bow drawn or just loosed (`attackStop`): its shot is given
+    /// up, and the next draws a new arrow. None if it isn't.
+    pub(crate) fn lower_bow(&mut self) -> Option<String> {
+        let c = self.exec.combat.as_mut()?;
+        if c.draw == Draw::Idle {
+            return None;
+        }
+        c.draw = Draw::Idle;
+        self.arrow_release = false;
+        self.loose = false;
+        Some("attackStop".into())
     }
 }
 
