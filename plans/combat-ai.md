@@ -421,8 +421,14 @@ one more case:
     shouts. Differences: a decision comes a frame later (a coward fled
     at 0.1 s rather than 0.033); a check waits for the fighter's first
     strength sample in a fight; no check while its step doesn't run
-    (knocked, restrained, AI off). Harness traces and the conformance
-    suite unchanged. The two 3d checks were the check's setup, fixed
+    (knocked, restrained, AI off). The conformance suite unchanged; one
+    harness trace moved, re-blessed in a follow-up commit (3d's run had
+    missed it: the harness reports a moved trace only on stderr, which
+    `cargo test` shows with `--nocapture`). The coward's flee came 0.07 s
+    later and its fight went another way: caught at 10.6 s, 0.08 health
+    left rather than unhurt. Over eight seeds it is caught in most fights
+    before and after 3d alike (mean health left 0.55 before, 0.40 after),
+    so seed noise. The two 3d checks were the check's setup, fixed
     first in a commit of their own (above).
 
 ### 4. Durations from the graph
