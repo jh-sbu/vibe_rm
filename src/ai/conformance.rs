@@ -215,19 +215,20 @@ fn swings(seed: u64, name: &str, secs: f32) -> (Vec<f32>, usize, usize, f32) {
 #[test]
 #[ignore = "requires installed Skyrim SE assets and a headless GPU"]
 fn swinging() {
-    // SE's share of gaps of one swing's length (1.0 to 1.15 s): chained.
+    // SE's share of gaps of one swing's length (1.0 to 1.15 s): chained,
+    // and how many gaps it is of (autotest33: blows less one a pen).
     let se = [
-        ("SwordsmanOff25", 0.23),
-        ("SwordsmanOff50", 0.57),
-        ("SwordsmanOff75", 0.78),
-        ("SwordsmanOff100", 0.95),
+        ("SwordsmanOff25", 0.23, 124.0),
+        ("SwordsmanOff50", 0.57, 162.0),
+        ("SwordsmanOff75", 0.78, 173.0),
+        ("SwordsmanOff100", 0.95, 209.0),
     ];
     let mut shares = Vec::new();
     let mut all_power = (0, 0);
     let mut keen_gaps = Vec::new();
-    for &(name, want) in &se {
+    for &(name, want, se_gaps) in &se {
         let mut gaps = Vec::new();
-        for &seed in &SEEDS[..2] {
+        for &seed in &SEEDS {
             let (g, n, p, _) = swings(seed, name, 40.0);
             gaps.extend(g);
             all_power.0 += p;
@@ -235,7 +236,15 @@ fn swinging() {
         }
         let chained = gaps.iter().filter(|g| (1.0..1.15).contains(*g)).count();
         let share = chained as f32 / gaps.len().max(1) as f32;
-        shares.push((name, want, share, gaps.len()));
+        // Three standard errors of the difference of the two shares.
+        let n = gaps.len().max(1) as f32;
+        let p = if share > 0.0 && share < 1.0 {
+            share
+        } else {
+            want
+        };
+        let tolerance = 3.0 * (want * (1.0 - want) / se_gaps + p * (1.0 - p) / n).sqrt();
+        shares.push((name, want, share, gaps.len(), tolerance));
         if name == "SwordsmanOff100" {
             keen_gaps = gaps;
         }
@@ -252,16 +261,18 @@ fn swinging() {
     let power = all_power.0 as f32 / all_power.1.max(1) as f32;
     verdict(&[
         (
-            // SE: 6%, 23%, 57%, 78%, 95% chained at 0 to 1; within 0.15.
+            // SE: 6%, 23%, 57%, 78%, 95% chained at 0 to 1; within three
+            // standard errors of the difference, both samples counted (a
+            // fixed 0.15 failed one run in eight by sampling alone).
             "swings chained into the next as often as Offensive Mult says",
             Expect::Passes,
             agrees(
                 shares
                     .iter()
-                    .all(|&(_, want, share, _)| (share - want).abs() <= 0.15),
+                    .all(|&(_, want, share, _, tol)| (share - want).abs() <= tol),
                 shares
                     .iter()
-                    .map(|(n, w, s, k)| format!("{n} {s:.2} of {k} (SE {w})"))
+                    .map(|(n, w, s, k, t)| format!("{n} {s:.2} of {k} (SE {w} ± {t:.2})"))
                     .collect::<Vec<_>>()
                     .join("; "),
             ),

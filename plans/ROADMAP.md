@@ -2403,8 +2403,10 @@ readings are applied (see Done; autotest23 and autotest24's on
      0.37 to 0.43 at 0.5 across runs of the same tree, so it fails now
      and then (it did at 3b's commit too); the staff checks' charge
      spent varies too. Find what the seeded harness still takes from
-     outside its seed (model loads, threads, wall-clock budgets), then
-     give the swing check more seeds or blows.
+     outside its seed (model loads, threads, wall-clock budgets). The
+     swing check's flakiness was mostly its tolerance (fixed 2026-12-03:
+     three seeds, and three standard errors of the difference of the
+     shares, SE's sample sizes counted, in place of a fixed 0.15).
    - Queued, for `plans/combat-ai.md` (3b's rates, all tuned by eye):
      an SE probe of NPC blocking. Swordsmen of our styles at Defensive
      Mult 0 to 1, with a shield and with a weapon only, attacked by a
