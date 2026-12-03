@@ -2386,7 +2386,17 @@ readings are applied (see Done; autotest23 and autotest24's on
      (`src/ai/combat/action/ranged.rs`); archers fall back at the melee
      decision points with chance `CSCR` Fallback Mult, re-decided while
      under way (`combat-movement.md`), and the back-off check agrees.
-     Next: step 3d (flee and shouts).
+     Step 3d done 2026-12-03: whether to flee and whether to shout are
+     decided in the fighter's step from its blackboard (the threat check
+     fallen due, the shout ready); the threat ratio, flee dialogue and the
+     shout's running stay with the engine. The fleeing check's failures
+     were its own setup (fixed: it now mirrors autotest22 and 23). Next:
+     step 4 (durations from the graph).
+   - Queued, for `plans/combat-ai.md` (NPC shouts in a fight, never
+     read in SE): whether an NPC moves, swings or casts while it shouts,
+     and how often it shouts beyond its voice's recovery. And, for
+     fleeing, a probe that tells the rule apart: an Average NPC truly
+     outmatched (a fighter with health of its own), unharmed and hurt.
    - Found by the conformance suite (2026-12-03): its fights aren't
      deterministic from run to run. The swing check's chained shares
      (one seed each) came out 0.20 to 0.33 at Offensive Mult 0.25 and

@@ -61,7 +61,13 @@ not a health threshold. It is compared with a *threat ratio*:
 - Check timer: first check at a random point within `fCombatThreatRatioUpdateTime`,
   then every interval. Also immediately when a fleeing actor is hurt, or when its
   threat comes within 512 units, when a spell changes its confidence, and every
-  frame for a coward not yet fleeing (so the frightened run at once).
+  frame for a coward not yet fleeing (so the frightened run at once). A check
+  falls due in the fighter's own step, which counts its timer down; the engine
+  then gathers its side's ratio onto its blackboard, from the strengths last
+  sampled, and the step decides in the next frame (`src/ai/combat/action/flee.rs`).
+  So no check comes before its strength's first sample in a fight, and none
+  while its step doesn't run (knocked down, held by `SetRestrained`, its AI off,
+  bleeding out).
 - Flee when hurt (cowards: always), and group ratio < `fConfidence<Level>` + modifier.
   The modifier is added, rolled uniformly per fight, and not rolled for Foolhardy
   actors.

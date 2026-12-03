@@ -3,7 +3,8 @@
 //! fighter, in place of the facts the engine used to write onto `Combat`.
 //!
 //! It is gathered after the frame's actor loop, from the swings and casts
-//! the loop started, and read by the fighters' steps in the next frame's.
+//! the loop started, and read by the fighters' steps in the next frame's;
+//! so are the flee checks fallen due and the shouts ready (step 3d).
 //! A fighter whose fight has since changed target (or that has no entry)
 //! reads the defaults: nothing known yet of its new target.
 
@@ -33,6 +34,32 @@ pub(crate) struct Blackboard {
     pub block_chance: Option<f32>,
     /// Archers and casters: a clear line to the target's body.
     pub clear_shot: bool,
+    /// Its flee check, when one is due (`ai::threat`).
+    pub threat: Option<ThreatCheck>,
+    /// A shout it could use now: its voice recovered, a hostile word in
+    /// range of the target, nothing in the way.
+    pub shout: Option<ShoutPick>,
+}
+
+/// A flee check: its side's threat ratio against its enemies (each
+/// fighter's strength as last sampled), the seconds to the next check
+/// (`fCombatThreatRatioUpdateTime`), and how far it would run
+/// (`fCombatFleeDistanceInterior` / `Exterior`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ThreatCheck {
+    pub ratio: f32,
+    pub every: f32,
+    pub flee_distance: f32,
+}
+
+/// A shout a fighter could use: which, its word (the last it knows that
+/// casts), and how the word's spell is cast (`crate::ai::package_shouts`).
+#[derive(Debug, Clone)]
+pub(crate) struct ShoutPick {
+    pub shout: FormId,
+    pub word: crate::shouts::ShoutWord,
+    pub concentration: bool,
+    pub charge: f32,
 }
 
 /// A swing or cast started at a fighter: where from, and the attack's
@@ -98,6 +125,8 @@ impl Engine {
             .map(|a| a.ref_id)
             .chain(self.player_blocking.then_some(PLAYER_REF))
             .collect();
+        let mut threats = self.threat_checks();
+        let mut shouts = self.combat_shout_picks();
         let mut boards = Blackboards::new();
         for a in self.cells.values().flat_map(|rt| &rt.actors) {
             let Some(c) = a.exec.combat.as_ref() else {
@@ -127,6 +156,8 @@ impl Engine {
                     incoming: incoming.remove(&a.ref_id).unwrap_or_default(),
                     block_chance: self.block_chance(a, &set),
                     clear_shot,
+                    threat: threats.remove(&a.ref_id),
+                    shout: shouts.remove(&a.ref_id),
                 },
             );
         }

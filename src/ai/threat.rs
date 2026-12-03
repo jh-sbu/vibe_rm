@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use esp::{FormId, LoadOrder};
 
-use super::combat::{Combat, CombatStats, gmst_f32};
+use super::combat::{self, Combat, CombatStats, gmst_f32};
 use crate::engine::{Engine, Location, PLAYER_REF};
 
 /// Seconds between a fighter's strength updates (`fCombatStrengthUpdateTime`) and
@@ -377,19 +377,56 @@ impl Engine {
         }
     }
 
-    /// Strength updates and flee checks for everyone fighting; those who start to
-    /// flee say so. Fleeing actors safe long enough (`fFleeIsSafeTimer`) leave the
-    /// fight.
-    pub(crate) fn update_threat(&mut self, dt: f32) {
-        self.update_ally_killed_dialogue(dt);
-        let strength_every = gmst_f32(&self.lo, STRENGTH_UPDATE.0, STRENGTH_UPDATE.1);
-        let check_every = gmst_f32(&self.lo, THREAT_RATIO_UPDATE.0, THREAT_RATIO_UPDATE.1);
-        let safe_after = gmst_f32(&self.lo, "fFleeIsSafeTimer", 30.0);
+    /// The flee checks fallen due, for the fighters' blackboards: every
+    /// fighter (not dead or bleeding out) whose check timer has run out, that
+    /// is to think again (`recheck`), or that is a coward not yet fleeing
+    /// (the frightened run at once). Each with its side's threat ratio, from
+    /// one snapshot of everyone's strength: the fighter decides in its step
+    /// (`combat::action::flee`).
+    pub(crate) fn threat_checks(&self) -> HashMap<FormId, combat::ThreatCheck> {
+        let every = gmst_f32(&self.lo, THREAT_RATIO_UPDATE.0, THREAT_RATIO_UPDATE.1);
         let flee_distance = if matches!(self.location, Location::Interior(_)) {
             gmst_f32(&self.lo, "fCombatFleeDistanceInterior", 2048.0)
         } else {
             gmst_f32(&self.lo, "fCombatFleeDistanceExterior", 4096.0)
         };
+        let due: Vec<(FormId, f32)> = self
+            .cells
+            .values()
+            .flat_map(|rt| &rt.actors)
+            // Its strength sampled since the fight began (`update_threat`).
+            .filter(|a| !a.dead && a.exec.bleeding.is_none() && a.strength_in > 0.0)
+            .filter(|a| {
+                a.exec.combat.as_ref().is_some_and(|c| {
+                    c.threat_check <= 0.0 || c.recheck || (a.stats.confidence == 0 && !c.fleeing)
+                })
+            })
+            .map(|a| (a.ref_id, a.strength))
+            .collect();
+        if due.is_empty() {
+            return HashMap::new();
+        }
+        let fighters = self.fighters();
+        due.into_iter()
+            .map(|(r, own)| {
+                let check = combat::ThreatCheck {
+                    ratio: group_threat_ratio(r, own, &fighters),
+                    every,
+                    flee_distance,
+                };
+                (r, check)
+            })
+            .collect()
+    }
+
+    /// Strength updates for everyone fighting, each on its own timer; those
+    /// who started to flee say so. Fleeing actors safe long enough
+    /// (`fFleeIsSafeTimer`) leave the fight. Whether to flee is the
+    /// fighter's to decide (`threat_checks`).
+    pub(crate) fn update_threat(&mut self, dt: f32) {
+        self.update_ally_killed_dialogue(dt);
+        let strength_every = gmst_f32(&self.lo, STRENGTH_UPDATE.0, STRENGTH_UPDATE.1);
+        let safe_after = gmst_f32(&self.lo, "fFleeIsSafeTimer", 30.0);
         // Strengths, each refreshed on its own timer.
         let mut due = Vec::new();
         for a in self
@@ -408,30 +445,18 @@ impl Engine {
             .into_iter()
             .map(|id| (id, self.combat_strength(id)))
             .collect();
-        let mut checks = Vec::new();
         let mut safe = Vec::new();
         for a in self.cells.values_mut().flat_map(|rt| rt.actors.iter_mut()) {
             if let Some(&(_, s)) = fresh.iter().find(|f| f.0 == a.ref_id) {
                 a.strength = s;
             }
-            let Some(c) = a
-                .exec
+            if a.exec
                 .combat
-                .as_mut()
+                .as_ref()
                 .filter(|_| !a.dead && a.exec.bleeding.is_none())
-            else {
-                continue;
-            };
-            if c.fleeing && c.safe >= safe_after {
+                .is_some_and(|c| c.fleeing && c.safe >= safe_after)
+            {
                 safe.push(a.ref_id);
-                continue;
-            }
-            c.threat_check -= dt;
-            // Cowards (the frightened among them) think of fleeing at once.
-            let coward = a.stats.confidence == 0 && !c.fleeing;
-            if c.threat_check <= 0.0 || std::mem::take(&mut c.recheck) || coward {
-                c.threat_check = check_every;
-                checks.push(a.ref_id);
             }
         }
         for r in safe {
@@ -462,46 +487,6 @@ impl Engine {
         for id in due {
             let strength = self.combat_strength(id);
             self.combat_group_strengths.store(id, strength);
-        }
-        if checks.is_empty() {
-            self.update_flee_dialogue(dt);
-            return;
-        }
-        let fighters = self.fighters();
-        for r in checks {
-            let own = self.actor_ref(r).map_or(0.0, |a| a.strength);
-            let ratio = group_threat_ratio(r, own, &fighters);
-            let Some(a) = self.actor_mut(r) else { continue };
-            let Some(c) = a.exec.combat.as_mut() else {
-                continue;
-            };
-            let threshold = a.stats.confidence_value + c.confidence_mod;
-            // Only the hurt think of fleeing (cowards always do).
-            let hurt = a.exec.health < a.stats.max_health || a.stats.confidence == 0;
-            log::debug!(
-                "{r}: threat ratio {ratio:.3} against {threshold:.3}{}{}",
-                if hurt { "" } else { " (unhurt)" },
-                if c.fleeing { ", fleeing" } else { "" }
-            );
-            if !c.fleeing && hurt && ratio < threshold {
-                c.fleeing = true;
-                c.flee_distance = flee_distance;
-                c.safe = 0.0;
-                if !c.swinging() {
-                    c.attack = None;
-                    c.draw = Default::default();
-                }
-                a.set_guard(0.0);
-                log::info!(
-                    "{r} flees (threat ratio {ratio:.3} < {threshold:.3}; health {:.0} / {:.0})",
-                    a.exec.health,
-                    a.stats.max_health
-                );
-            } else if c.fleeing && ratio >= threshold {
-                c.fleeing = false;
-                c.away_to = None;
-                log::info!("{r} stops fleeing (threat ratio {ratio:.3} >= {threshold:.3})");
-            }
         }
         self.update_flee_dialogue(dt);
     }

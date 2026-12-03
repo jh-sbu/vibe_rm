@@ -1,6 +1,7 @@
 //! Authored Shout procedures, using SHOU words and the normal magic pipeline.
 use super::*;
 use package::{Input, Target};
+use std::collections::HashMap;
 
 /// Combat actions are body state and are dropped with combat on unloading.
 #[derive(Debug, Clone)]
@@ -170,6 +171,97 @@ impl Engine {
             }
         }
     }
+    /// The shout each fighter could use now, for its blackboard: one that
+    /// isn't shouting already or fleeing, with its voice recovered, its AI
+    /// on and a combat style that shouts (`CSGD` shout score multiplier
+    /// above 0), its first known hostile word whose spell reaches the target
+    /// with nothing in the way. The fighter decides in its step
+    /// (`combat::action::shout`).
+    pub(crate) fn combat_shout_picks(&self) -> HashMap<FormId, combat::ShoutPick> {
+        let mut picks = HashMap::new();
+        let mut actors = self.actor_cells.keys().copied().collect::<Vec<_>>();
+        actors.sort();
+        for actor in actors {
+            if !self.ai_enabled || self.ai_off.contains(&actor) || self.is_disabled(actor) {
+                continue;
+            }
+            let Some(target) = self
+                .actor_ref(actor)
+                .filter(|a| !a.dead && a.exec.bleeding.is_none() && a.knock.is_none())
+                .filter(|a| a.combat_voice.is_none())
+                .and_then(|a| a.exec.combat.as_ref())
+                .filter(|c| !c.fleeing)
+                .map(|c| c.target)
+            else {
+                continue;
+            };
+            if self.is_dead(target) || self.is_disabled(target) {
+                continue;
+            }
+            if self.voice_recovery_time(actor) > 0. {
+                continue;
+            }
+            if let Some(pick) = self.combat_shout_pick(actor, target) {
+                picks.insert(actor, pick);
+            }
+        }
+        picks
+    }
+
+    fn combat_shout_pick(&self, actor: FormId, target: FormId) -> Option<combat::ShoutPick> {
+        let (pos, aim) = self.ref_position(actor).zip(self.ref_position(target))?;
+        let eye = self
+            .actor_node_transform(actor, "NPC Head")
+            .map_or(pos + Vec3::Z * 110., |m| m.w_axis.truncate());
+        let aim = aim + Vec3::Z * 64.;
+        let weight = self
+            .templates_of(actor)
+            .and_then(|t| t.form(&self.lo, crate::world::template::AI_DATA, b"ZNAM"))
+            .and_then(|r| self.lo.get(r))
+            .and_then(|r| {
+                r.get(b"CSGD")
+                    .and_then(|d| d.get(24..28))
+                    .map(|d| f32::from_le_bytes(d.try_into().unwrap()))
+            })
+            .unwrap_or(1.);
+        if weight <= 0. {
+            return None;
+        }
+        let mut shouts = self.actor_shouts(actor);
+        shouts.sort();
+        let (shout, word, item) = shouts.into_iter().find_map(|id| {
+            let word = self
+                .shout(id)?
+                .words
+                .iter()
+                .rev()
+                .find(|w| !w.spell.is_null())?
+                .clone();
+            let item = self.magic_item(word.spell)?;
+            (self.item_hostile(&item) && pos.distance(aim) <= item.range.max(4096.))
+                .then_some((id, word, item))
+        })?;
+        let delta = aim - eye;
+        if self
+            .physics
+            .raycast_excluding(eye, delta.normalize_or_zero(), delta.length(), actor)
+            .is_some_and(|(d, r)| d + 16. < delta.length() && r != Some(target))
+        {
+            return None;
+        }
+        Some(combat::ShoutPick {
+            shout,
+            word,
+            concentration: item.cast_type == crate::spells::CONCENTRATION,
+            charge: item.charge_time.max(1.),
+        })
+    }
+
+    /// Fighters' shouts: one a fighter decided on (`shout_wanted`) is
+    /// started (the shout equipped, `shoutStart`), and one under way is
+    /// charged, released (`shoutRelease`, the voice's recovery begun) and
+    /// cast, a concentration word for 3 s, then ended (`shoutStop`). A
+    /// fighter out of its fight, fleeing, or with its AI off stops.
     pub(super) fn update_combat_shouts(&mut self, dt: f32) {
         let mut actors = self.actor_cells.keys().copied().collect::<Vec<_>>();
         actors.sort();
@@ -186,10 +278,11 @@ impl Engine {
             let Some(target) = target.filter(|_| {
                 self.ai_enabled && !self.ai_off.contains(&actor) && !self.is_disabled(actor)
             }) else {
-                if let Some(a) = self.actor_mut(actor)
-                    && a.combat_voice.take().is_some()
-                {
-                    self.send_actor_graph_event(actor, "shoutStop");
+                if let Some(a) = self.actor_mut(actor) {
+                    a.shout_wanted = None;
+                    if a.combat_voice.take().is_some() {
+                        self.send_actor_graph_event(actor, "shoutStop");
+                    }
                 }
                 continue;
             };
@@ -203,61 +296,25 @@ impl Engine {
                 .actor_node_transform(actor, "NPC Head")
                 .map_or(pos + Vec3::Z * 110., |m| m.w_axis.truncate());
             let aim = aim + Vec3::Z * 64.;
-            let pending = self.actor_mut(actor).and_then(|a| a.combat_voice.take());
+            let (pending, wanted) = match self.actor_mut(actor) {
+                Some(a) => (a.combat_voice.take(), a.shout_wanted.take()),
+                None => continue,
+            };
             let mut voice = if let Some(v) = pending.filter(|v| v.target == target) {
                 v
-            } else {
-                if self.voice_recovery_time(actor) > 0. {
-                    continue;
-                }
-                let weight = self
-                    .templates_of(actor)
-                    .and_then(|t| t.form(&self.lo, crate::world::template::AI_DATA, b"ZNAM"))
-                    .and_then(|r| self.lo.get(r))
-                    .and_then(|r| {
-                        r.get(b"CSGD")
-                            .and_then(|d| d.get(24..28))
-                            .map(|d| f32::from_le_bytes(d.try_into().unwrap()))
-                    })
-                    .unwrap_or(1.);
-                if weight <= 0. {
-                    continue;
-                }
-                let mut shouts = self.actor_shouts(actor);
-                shouts.sort();
-                let selected = shouts.into_iter().find_map(|id| {
-                    let word = self
-                        .shout(id)?
-                        .words
-                        .iter()
-                        .rev()
-                        .find(|w| !w.spell.is_null())?
-                        .clone();
-                    let item = self.magic_item(word.spell)?;
-                    (self.item_hostile(&item) && pos.distance(aim) <= item.range.max(4096.))
-                        .then_some((id, word, item))
-                });
-                let Some((shout, word, item)) = selected else {
-                    continue;
-                };
-                let delta = aim - eye;
-                if self
-                    .physics
-                    .raycast_excluding(eye, delta.normalize_or_zero(), delta.length(), actor)
-                    .is_some_and(|(d, r)| d + 16. < delta.length() && r != Some(target))
-                {
-                    continue;
-                }
-                self.equip_shout(actor, shout);
+            } else if let Some(pick) = wanted {
+                self.equip_shout(actor, pick.shout);
                 self.send_actor_graph_event(actor, "shoutStart");
                 CombatVoice {
-                    word,
+                    word: pick.word,
                     target,
                     elapsed: 0.,
                     count: 0,
-                    concentration: item.cast_type == crate::spells::CONCENTRATION,
-                    charge: item.charge_time.max(1.),
+                    concentration: pick.concentration,
+                    charge: pick.charge,
                 }
+            } else {
+                continue;
             };
             voice.elapsed += dt.max(0.);
             let ticks = if voice.elapsed < voice.charge {

@@ -395,6 +395,9 @@ pub struct ActorRuntime {
     pub(crate) flight_controlled: bool,
     flight_release: bool,
     combat_voice: Option<package_shouts::CombatVoice>,
+    /// A shout the fighter decided on this frame, for the engine to start
+    /// (`combat::action::shout`).
+    pub(crate) shout_wanted: Option<combat::ShoutPick>,
     /// What it is doing, where it stands and how it is: what outlasts its
     /// unloading.
     pub exec: exec::ActorExec,
@@ -586,6 +589,7 @@ impl ActorRuntime {
             flight_controlled: false,
             flight_release: false,
             combat_voice: None,
+            shout_wanted: None,
             exec: exec::ActorExec::new(packages, pos, f.x.atan2(f.y), stagger),
             scale: scale.x,
             editor_pos: pos,
@@ -2288,6 +2292,7 @@ impl ActorRuntime {
         self.casts = None;
         self.loose = false;
         self.combat_voice = None;
+        self.shout_wanted = None;
         if let Some(c) = self.exec.combat.as_mut() {
             c.pause_for_knock();
         }

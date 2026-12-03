@@ -1,7 +1,7 @@
 # Plan: restructure combat AI around evaluated options
 
 **Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01, 3b
-2026-12-02, 3c 2026-12-03.** Step 0 done (`research/combat-ai.md`;
+2026-12-02, 3c and 3d 2026-12-03.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -406,6 +406,24 @@ one more case:
     now and then, and a back-run doesn't outpace a run).
   - 3d. Flee and shouts, moving the decisions out of `update_threat` and
     `update_combat_shouts` (the threat ratio stays in `threat.rs`).
+    Done 2026-12-03. Flee: a check due (its timer, `recheck`, a coward
+    not yet fleeing) has the engine gather the fighter's side's threat
+    ratio onto its blackboard (`Engine::threat_checks`, `ThreatCheck`);
+    the fighter's step decides (`action/flee.rs`), the rule unchanged.
+    `update_threat` keeps the strengths, the end of a flee once safe and
+    the flee dialogue. Shouts: the shout ready to use (voice recovered, a
+    hostile word in range, a clear line) is gathered onto the blackboard
+    (`Engine::combat_shout_picks`, `ShoutPick`); the step decides to
+    shout, unless fleeing (`action/shout.rs`); `update_combat_shouts`
+    starts and runs it. Neither is scored against the selector's actions:
+    fleeing replaces them, as before, and a shout still runs alongside
+    them, as before, with no SE reading of what an NPC does while it
+    shouts. Differences: a decision comes a frame later (a coward fled
+    at 0.1 s rather than 0.033); a check waits for the fighter's first
+    strength sample in a fight; no check while its step doesn't run
+    (knocked, restrained, AI off). Harness traces and the conformance
+    suite unchanged. The two 3d checks were the check's setup, fixed
+    first in a commit of their own (above).
 
 ### 4. Durations from the graph
 

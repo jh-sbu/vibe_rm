@@ -18,7 +18,7 @@ use crate::world::template::{self, Sources};
 mod action;
 mod blackboard;
 use action::{Melee, Ranged};
-pub(crate) use blackboard::{Blackboard, Blackboards};
+pub(crate) use blackboard::{Blackboard, Blackboards, ShoutPick, ThreatCheck};
 
 /// How often actors look for enemies (no source). Whom they notice is
 /// detection's (`crate::detection`).
@@ -1426,6 +1426,8 @@ impl ActorRuntime {
         target: Vec3,
         board: &Blackboard,
     ) -> Option<String> {
+        self.flee_decision(dt, board);
+        self.shout_decision(board);
         if self.exec.combat.as_ref().is_some_and(|c| c.fleeing) {
             self.sprinting = false;
         }

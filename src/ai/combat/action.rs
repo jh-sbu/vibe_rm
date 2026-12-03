@@ -39,7 +39,9 @@ use super::{
 use crate::ai::{ActorRuntime, State, World, uniform};
 use crate::world::inventory::LEFT;
 
+mod flee;
 mod ranged;
+mod shout;
 pub(crate) use ranged::Ranged;
 
 /// Seconds between a waiting fighter's decisions whether to strike.

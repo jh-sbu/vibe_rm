@@ -442,14 +442,26 @@ fn combat_shouts_select_known_hostile_words_obey_recovery_and_cancel_with_combat
     let (_f, mut e) = fixture();
     install(&mut e, leaf("Wait", vec![Input::Float(0.)]));
     e.actor_mut(ACTOR).unwrap().exec.combat = Some(combat::Combat::new(MARKER));
+    // What the fighter's step does with its blackboard's pick.
+    let decide = |e: &mut Engine| {
+        let board = combat::Blackboard {
+            shout: e.combat_shout_picks().remove(&ACTOR),
+            ..Default::default()
+        };
+        e.actor_mut(ACTOR).unwrap().shout_decision(&board);
+    };
+    decide(&mut e);
     e.update_combat_shouts(0.5);
     assert!(e.actor_ref(ACTOR).unwrap().combat_voice.is_some());
+    decide(&mut e);
     e.update_combat_shouts(0.6);
     assert!(e.actor_ref(ACTOR).unwrap().combat_voice.is_none());
     assert!(e.voice_recovery_time(ACTOR) > 0.);
+    decide(&mut e);
     e.update_combat_shouts(0.5);
     assert!(e.actor_ref(ACTOR).unwrap().combat_voice.is_none());
     e.set_voice_recovery_time(ACTOR, 0.);
+    decide(&mut e);
     e.update_combat_shouts(0.1);
     assert!(e.actor_ref(ACTOR).unwrap().combat_voice.is_some());
     e.actor_mut(ACTOR).unwrap().exec.combat = None;
