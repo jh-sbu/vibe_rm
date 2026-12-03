@@ -521,6 +521,11 @@ pub struct ActorRuntime {
     pub(crate) detect_in: f32,
     /// Hit frames raised this update (`combat::HIT_RIGHT` / `HIT_LEFT`).
     hit_frames: u8,
+    /// The graph opened its attack's chain window (`AttackWinStart`, or
+    /// `AttackWinStartLeft` in a chained clip), or left the attack state
+    /// (`attackStop`), since the fighter's last step (`combat_step`).
+    pub(crate) attack_window: bool,
+    pub(crate) attack_exit: bool,
     /// Dead, and the ragdoll it lies as (with the mapping back to its bones).
     pub(crate) dead: bool,
     pub(crate) knock: Option<crate::knock::Knock>,
@@ -632,6 +637,8 @@ impl ActorRuntime {
             power_cost: 20.0,
             detect_in: stagger,
             hit_frames: 0,
+            attack_window: false,
+            attack_exit: false,
             torch: None,
             stowed_left: None,
             stowed_both: false,
@@ -2289,6 +2296,8 @@ impl ActorRuntime {
         self.sprinting = false;
         self.moving = false;
         self.hit_frames = 0;
+        self.attack_window = false;
+        self.attack_exit = false;
         self.casts = None;
         self.loose = false;
         self.combat_voice = None;
@@ -2498,6 +2507,8 @@ impl ActorRuntime {
                     self.weapon_out = out;
                 }
                 "hitframe" => self.hit_frames |= combat::hit_frame_bit(r.payload.as_deref()),
+                "attackwinstart" | "attackwinstartleft" => self.attack_window = true,
+                "attackstop" => self.attack_exit = true,
                 "arrowrelease" => self.arrow_release = true,
                 "mrh_spellfire_event" => self.spell_fire[RIGHT] = true,
                 "mlh_spellfire_event" => self.spell_fire[LEFT] = true,

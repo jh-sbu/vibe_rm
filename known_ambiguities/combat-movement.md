@@ -75,3 +75,37 @@ Uncertain: the 450 line; whether SE's fall-back is a run facing away
 rather than a back-run (SE's archer gained about 170 in 0.6 s, a run's
 pace, while ours backs off at about 200 a second); whether casters fall
 back too (ours don't: their step never did, and no SE reading has one).
+
+## When a strike ends (step 4)
+
+Skyrim SE (`research/autotest32.md`): a level 1 swordsman's chained
+swings came 1.06 to 1.11 s apart; `attackStop` came only when it left the
+attack state, after a chain or a swing followed by a pause, so it doesn't
+end each swing. The vanilla humanoid graph (game assets, run with
+`vrm-tool hkb-run`): a one-handed basic attack at speed 1 raises
+`HitFrame` 0.4 s in, opens its chain window (`AttackWinStart`) at 0.9 s,
+and leaves the attack state (`AttackWinEnd`, `attackStop`) at 1.3 s. An
+`attackStart` sent before the window is held until it opens; one sent in
+the window starts the chained clip at once (`AttackWinStartLeft`). The
+greatsword's window opens at 1.55 s and it leaves at 2.7 s; a bash has no
+window and leaves at 1.45 s (`bashExit`, `attackStop`). The wolf's,
+skeever's and bear's attacks have no window and leave at 0.75 to 1.45 s.
+`attackStop` comes in pairs about 0.18 s apart, and once more after a
+draw.
+
+Chosen (`ActorRuntime::combat_step`): a strike ends when its graph opens
+the chain window (`AttackWinStart` or `AttackWinStartLeft`), or else
+raises `attackStop` with none of its active states named for an attack
+or a bash (every vanilla attack state read is: `AttackState`,
+`Bash_State`, a wolf's `Attack2State`); a stop raised while the graph is
+in one is a late one from the last state. Events raised in the frame the
+strike started belong to the last state. A strike whose graph raises
+neither ends after 3 s (`STRIKE_TIMEOUT`; a graph without these events,
+or none; no source). The fighter's next decision comes a re-check after
+the end (`melee-decisions.md`).
+
+Uncertain: whether SE ends a strike for the AI's purposes at the window
+or later; the state-name test (a modded graph could name its states
+otherwise); the timeout. Draws already wait for the graph's
+`weaponDraw`; equips (`MRh_Equipped_Event`) are step 5's.
+

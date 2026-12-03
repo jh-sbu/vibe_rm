@@ -9,20 +9,8 @@
   1.10 Coward flee on
   3.63 Coward drawn off
   5.77 B swing on
-  6.87 B swing off
- 10.57 B swing on
- 11.67 B swing off
- 11.90 Coward hit by B with SteelWarhammer
- 12.27 B swing on
- 13.37 B swing off
- 13.77 B swing on
- 13.80 Coward hit by B with SteelWarhammer
- 14.87 B swing off
- 16.07 B swing on
- 17.17 B swing off
- 17.60 Coward hit by B with SteelWarhammer
- 17.70 B swing on
- 18.80 B swing off
- 19.50 Coward hit by B with SteelWarhammer
-end Coward health 0.083
+  7.67 B swing off
+ 17.87 B swing on
+ 19.77 B swing off
+end Coward health 1.000
 end B health 1.000

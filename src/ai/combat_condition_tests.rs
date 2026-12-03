@@ -224,7 +224,7 @@ fn power_attacking_is_the_swing_being_made_while_it_runs() {
     actor_mut(&mut e).exec.combat = Some(combat);
     // No swing running: the attack it last chose isn't being made.
     assert!(!holds(&e, ACTOR, IS_POWER_ATTACKING, 0, 1.0));
-    actor_mut(&mut e).exec.combat.as_mut().unwrap().swing = 0.5;
+    actor_mut(&mut e).exec.combat.as_mut().unwrap().swing = Some(0.5);
     assert!(holds(&e, ACTOR, IS_POWER_ATTACKING, 0, 1.0));
     // A basic attack running is not one.
     actor_mut(&mut e).exec.combat.as_mut().unwrap().attack = Some(0);

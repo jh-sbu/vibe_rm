@@ -9,45 +9,69 @@
   1.80 B swing on
   2.07 Vigilant guard on
   2.17 Vigilant hit+blocked by B with IronSword
-  2.90 B swing off
+  2.70 B swing off
   3.17 Vigilant guard off
   3.27 Vigilant casts HealingLeftHand
   3.30 B swing on
   3.67 Vigilant hit by B with Unarmed
+  4.20 B swing off
   4.33 Vigilant swing on
+  4.40 B swing on
   4.77 B hit by Vigilant with IronMace
-  4.77 Vigilant hit by B with Unarmed
+  4.77 Vigilant hit by B with IronSword
+  5.30 B swing off
   5.43 Vigilant swing off
-  5.50 B swing off
-  5.63 Vigilant swing on
-  5.70 B swing on
-  6.07 B hit by Vigilant with IronMace
-  6.07 Vigilant hit by B with IronSword
-  6.80 B swing off
-  7.00 B swing on
-  7.17 B hit by Vigilant with IronMace
-  7.37 Vigilant hit by B with Unarmed
-  7.83 Vigilant swing off
-  8.03 Vigilant swing on
-  8.10 B swing off
-  8.30 B swing on
-  8.47 B hit by Vigilant with Unarmed
-  8.67 Vigilant hit by B with IronSword
-  9.13 Vigilant swing off
-  9.33 Vigilant swing on
-  9.40 B swing off
-  9.77 B hit by Vigilant with Unarmed
- 10.33 B swing on
- 10.70 Vigilant hit by B with Unarmed
- 10.87 B hit+power by Vigilant with Unarmed
- 10.87 B dying
- 10.87 B dies
- 10.87 Vigilant combat state 0 at none
- 10.87 B combat state 0 at none
- 10.87 Vigilant swing off
- 10.87 Vigilant drawn off
- 10.87 Vigilant targets none
- 10.87 B swing off
- 10.87 B targets none
-end Vigilant health 0.214
+  6.03 Vigilant swing on
+  6.30 B swing on
+  6.47 B hit by Vigilant with IronMace
+  7.13 Vigilant swing off
+  7.27 Vigilant hit+power by B with IronSword
+  8.00 B swing off
+  8.07 Vigilant swing on
+  8.50 B hit by Vigilant with IronMace
+  9.13 B swing on
+  9.17 Vigilant swing off
+  9.50 Vigilant hit by B with Unarmed
+  9.80 Vigilant casts HealingLeftHand
+ 10.03 B swing off
+ 10.43 Vigilant swing on
+ 11.23 B swing on
+ 11.60 Vigilant hit by B with IronSword
+ 12.13 B swing off
+ 12.33 B swing on
+ 12.70 Vigilant hit by B with IronSword
+ 13.23 B swing off
+ 13.50 Vigilant swing off
+ 13.70 Vigilant swing on
+ 14.13 B hit by Vigilant with Unarmed
+ 14.77 B swing on
+ 14.80 Vigilant swing off
+ 15.13 Vigilant hit by B with Unarmed
+ 15.53 Vigilant guard on
+ 15.67 B swing off
+ 15.87 B swing on
+ 15.90 Vigilant swing on
+ 15.90 Vigilant guard off
+ 15.97 B hit+bash by Vigilant with IronMace
+ 15.97 B swing off
+ 16.17 Vigilant swing off
+ 16.37 Vigilant swing on
+ 16.80 B hit by Vigilant with Unarmed
+ 17.47 Vigilant swing off
+ 17.87 Vigilant swing on
+ 17.90 B swing on
+ 18.00 Vigilant swing off
+ 18.20 Vigilant swing on
+ 18.27 Vigilant hit by B with Unarmed
+ 18.63 B hit by Vigilant with Unarmed
+ 18.63 B dying
+ 18.63 B dies
+ 18.63 Vigilant combat state 0 at none
+ 18.63 B combat state 0 at none
+ 18.63 Vigilant swing off
+ 18.63 Vigilant drawn off
+ 18.63 Vigilant targets none
+ 18.63 B swing off
+ 18.63 B targets none
+end Vigilant health 0.234
 end B health 0.000

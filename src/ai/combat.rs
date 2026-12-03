@@ -33,8 +33,11 @@ const COMBAT_DISTANCE: f32 = 141.0;
 /// The push of the player's blow on what it strikes (kg m/s; twice that for a
 /// power attack; no source).
 const BLOW_PUSH: f32 = 4.0;
-/// Seconds an attack keeps the attacker in place.
-const SWING_TIME: f32 = 1.1;
+/// The longest a strike lasts when its graph raises neither the end of it
+/// nor the chain window (a graph without them; no source:
+/// `known_ambiguities/combat-movement.md`). The vanilla humanoid
+/// greatsword's attack, the longest read, leaves its attack state at 2.7 s.
+const STRIKE_TIMEOUT: f32 = 3.0;
 
 /// Block chance per incoming swing for each point of combat style defensiveness
 /// (with a shield), and times a second an actor waiting to strike raises its
@@ -43,7 +46,7 @@ const BLOCK_CHANCE: f32 = 2.0;
 const GUARD_RATE: f32 = 0.6;
 /// Seconds a guard raised against a swing is held (at least, and up to this
 /// much more), and one raised while waiting. Tuned by eye.
-const BLOCK_SECONDS: (f32, f32) = (SWING_TIME * 0.9, 0.5);
+const BLOCK_SECONDS: (f32, f32) = (0.99, 0.5);
 const WAITING_GUARD_SECONDS: (f32, f32) = (0.8, 0.8);
 
 /// Chance a strike is a bash rather than an attack, per point of its combat
@@ -827,7 +830,8 @@ pub struct Combat {
     /// Where the target was when the path couldn't reach it (the path then ends
     /// as near as the navmesh goes).
     unreachable: Option<Vec3>,
-    /// Seconds until it may attack again, and left of the swing it is in.
+    /// Seconds to its next decision point (a ranged fighter: until it may
+    /// shoot or cast again).
     pub(crate) cooldown: f32,
     /// The melee or ranged action running (`action`), and seconds to a
     /// ranged fighter's next decision point.
@@ -837,7 +841,9 @@ pub struct Combat {
     pub(crate) maneuver: f32,
     maneuver_side: f32,
     maneuver_back: bool,
-    swing: f32,
+    /// Seconds since the strike under way (an attack or a bash) started,
+    /// if one is: it lasts until its graph says it is over (`combat_step`).
+    swing: Option<f32>,
     /// The attack being made (index into the stats' attacks); whether it is
     /// over (cut short); its blows landed, and seconds since each hand's last
     /// (a basic attack lands once a hand, a power attack's blows each).
@@ -962,7 +968,7 @@ impl ActorRuntime {
 
 impl Combat {
     pub(crate) fn pause_for_knock(&mut self) {
-        self.swing = 0.0;
+        self.end_strike();
         self.guard = 0.0;
         self.guard_shown = false;
     }
@@ -981,7 +987,7 @@ impl Combat {
             maneuver: 0.0,
             maneuver_side: 1.0,
             maneuver_back: false,
-            swing: 0.0,
+            swing: None,
             attack: None,
             struck: false,
             strikes: 0,
@@ -1021,19 +1027,32 @@ impl Combat {
     }
 
     pub fn swinging(&self) -> bool {
-        self.swing > 0.0
+        self.swing.is_some()
     }
 
-    /// Seconds left of a swing it is in (tests outside `ai`).
+    /// A strike under way, or none (tests outside `ai`).
     #[cfg(test)]
-    pub(crate) fn set_swing(&mut self, seconds: f32) {
-        self.swing = seconds;
+    pub(crate) fn set_swing(&mut self, on: bool) {
+        self.swing = on.then_some(0.0);
+    }
+
+    /// A strike started: it runs until its graph ends it.
+    pub(crate) fn start_strike(&mut self) {
+        self.swing = Some(0.0);
+    }
+
+    /// The strike under way is over (ended by its graph, or cut short): the
+    /// fighter's next decision point is a re-check away (`action::RECHECK`).
+    pub(crate) fn end_strike(&mut self) {
+        if self.swing.take().is_some() {
+            self.cooldown = action::RECHECK;
+        }
     }
 
     /// The graph wouldn't take the attack (busy flinching, say): no swing; try
     /// again shortly.
     pub fn refused(&mut self) {
-        self.swing = 0.0;
+        self.swing = None;
         self.attack = None;
         self.draw = Default::default();
         self.cooldown = 0.3;
@@ -1093,6 +1112,18 @@ impl ActorRuntime {
                 heading,
             })
             .collect()
+    }
+
+    /// Its graph is in an attack (or bash) state: one of its active states
+    /// is named for one, as every vanilla humanoid and creature graph read
+    /// names them (`AttackState`, `Bash_State`, a wolf's `Attack2State`).
+    fn in_attack_state(&self) -> bool {
+        self.graph.as_ref().is_some_and(|g| {
+            g.active_states().iter().any(|s| {
+                let s = s.to_ascii_lowercase();
+                s.contains("attack") || s.contains("bash")
+            })
+        })
     }
 
     /// How far its attacks reach.
@@ -1159,9 +1190,8 @@ impl ActorRuntime {
         c.strikes = 0;
         c.strike_age = [f32::INFINITY; 2];
         c.cost = cost;
-        c.swing = SWING_TIME * 0.8;
         // It decides again when the bash is over.
-        c.cooldown = c.swing;
+        c.start_strike();
         Some(self.stats.attacks[pick].event.clone())
     }
 
@@ -1474,11 +1504,27 @@ impl ActorRuntime {
         }
         let to = target - pos;
         let dist = to.truncate().length();
-        // A strike under way runs to its end; at its end the fighter decides
-        // again in the same frame (a chained swing follows at once).
-        if c.swing > 0.0 {
-            c.swing -= dt;
-            if c.swing > 0.0 {
+        // A strike under way runs until its graph opens the attack's chain
+        // window (`AttackWinStart`), or else leaves the attack state
+        // (`attackStop`, the graph no longer in an attack or bash state: a
+        // bash, a creature's attack). The events from the frame it started
+        // are the last state's, and an `attackStop` while the graph is in
+        // an attack state is a late one (they come in pairs). Its end is a
+        // decision point a re-check on (`action`): Skyrim SE's keen
+        // swordsmen chained 1.06 to 1.11 s apart, the window opening 0.9 s
+        // in.
+        let (window, exit) = (
+            std::mem::take(&mut self.attack_window),
+            std::mem::take(&mut self.attack_exit),
+        );
+        let c = self.exec.combat.as_mut()?;
+        if let Some(age) = c.swing {
+            let left = exit && !self.in_attack_state();
+            let c = self.exec.combat.as_mut()?;
+            if (age > 0.0 && (window || left)) || age >= STRIKE_TIMEOUT {
+                c.end_strike();
+            } else {
+                c.swing = Some(age + dt);
                 self.speed = 0.0;
                 self.state = State::Idle(1.0);
                 self.turn_towards(to.normalize_or_zero(), dt * 0.5);
@@ -2375,7 +2421,7 @@ impl Engine {
             a.set_guard(0.0);
             if let Some(c) = a.exec.combat.as_mut().filter(|c| c.swinging()) {
                 log::debug!("{target}'s swing is cut short");
-                c.swing = 0.0;
+                c.end_strike();
                 c.struck = true;
                 c.cost = 0.0;
             }
@@ -2768,7 +2814,7 @@ impl Engine {
             return;
         }
         // Flinch unless mid-swing or behind its guard; heavy hits stagger.
-        let swinging = a.exec.combat.as_ref().is_some_and(|c| c.swing > 0.0) || a.guarding();
+        let swinging = a.exec.combat.as_ref().is_some_and(|c| c.swinging()) || a.guarding();
         if let Some(g) = a.graph.as_mut().filter(|_| a.knock.is_none()) {
             if stagger > 0.0 {
                 g.set_variable("staggerMagnitude", stagger.min(1.0));
@@ -4131,7 +4177,7 @@ mod hand_tests {
         let mut c = Combat::new(FormId(123));
         c.guard = 1.5;
         c.guard_shown = true;
-        c.swing = 1.0;
+        c.swing = Some(0.0);
         c.pause_for_knock();
         assert_eq!(c.target, FormId(123));
         assert!(!(c.guard > 0.0 && c.guard_shown));

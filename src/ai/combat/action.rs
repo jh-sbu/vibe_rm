@@ -15,8 +15,15 @@
 //! Step 3a: melee. A fighter out of reach approaches; in reach it waits,
 //! circling or backing off as its combat style has it (`combat_maneuver`),
 //! until a decision point, where it decides whether to strike. Decision
-//! points are a strike's end and, while it waits, a re-check every
-//! [`RECHECK`] seconds. At each it strikes with a chance that follows its
+//! points come a re-check ([`RECHECK`] seconds) after a strike's end, and
+//! every re-check while it waits. A strike ends when its graph says so
+//! (step 4, `ActorRuntime::combat_step`): the attack's chain window opening
+//! (`AttackWinStart`), or else the graph leaving the attack state. So a
+//! chained swing starts the window's opening plus a re-check after the
+//! last: 0.9 + 0.18 s for a level 1 swordsman's iron sword, where SE's
+//! were 1.06 to 1.11 s apart, and SE's shortest pauses, 1.20 to 1.26 s
+//! (`research/autotest33.md`), are one re-check more. At each it strikes
+//! with a chance that follows its
 //! combat style's Offensive Mult ([`attack_chance`]). A strike is a bash
 //! as readily as the style's bash multiplier has it, else an attack, a
 //! power attack at [`super::POWER_ATTACK_CHANCE`].
@@ -34,7 +41,7 @@ use glam::Vec3;
 
 use super::{
     ATK_BASH, ATK_POWER, BASH_CHANCE, BASH_VS_GUARD, BLOCK_SECONDS, Blackboard, Fights, GUARD_RATE,
-    POWER_ATTACK_CHANCE, SWING_TIME, WAITING_GUARD_SECONDS, pick_weighted,
+    POWER_ATTACK_CHANCE, WAITING_GUARD_SECONDS, pick_weighted,
 };
 use crate::ai::{ActorRuntime, State, World, uniform};
 use crate::world::inventory::LEFT;
@@ -393,7 +400,7 @@ impl ActorRuntime {
     /// Start an attack: now and then a power attack (more or less often
     /// against a raised guard, as its combat style has it) if it has the
     /// stamina for one, else a basic one; then which, by their chances. It
-    /// decides again when the swing is over.
+    /// decides again a re-check after the swing is over.
     fn start_attack(&mut self, w: &mut World, board: &Blackboard) -> Option<String> {
         let attacks = self.melee_attacks();
         let is_power = |i: usize| self.stats.attacks[i].flags & ATK_POWER != 0;
@@ -435,8 +442,7 @@ impl ActorRuntime {
         c.struck = false;
         c.strikes = 0;
         c.strike_age = [f32::INFINITY; 2];
-        c.swing = SWING_TIME;
-        c.cooldown = SWING_TIME;
+        c.start_strike();
         Some(self.stats.attacks[pick].event.clone())
     }
 }

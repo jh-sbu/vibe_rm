@@ -2390,8 +2390,24 @@ readings are applied (see Done; autotest23 and autotest24's on
      decided in the fighter's step from its blackboard (the threat check
      fallen due, the shout ready); the threat ratio, flee dialogue and the
      shout's running stay with the engine. The fleeing check's failures
-     were its own setup (fixed: it now mirrors autotest22 and 23). Next:
-     step 4 (durations from the graph).
+     were its own setup (fixed: it now mirrors autotest22 and 23).
+     Step 4 done 2026-12-03: a strike ends when its graph opens the
+     attack's chain window (`AttackWinStart`) or leaves the attack state,
+     and the next decision comes a re-check after; `SWING_TIME` is gone,
+     and the 1.08 s chained swing comes from the graph's 0.9 s window
+     plus step 3a's 0.18 s re-check (`combat-movement.md`). Next: step 5
+     (`CombatInventory`).
+   - Found by step 4 (2026-12-03), open: some attacks and bashes NPCs
+     send are dropped by the graph at once (it is back in an idle state
+     within 0.3 s, `attackStop` raised; seen from `1HM_Readied_Shield_State`
+     and `1HM_H2H_Readied`, often a bash). Which, and why: the graph's
+     conditions on the attack (a guard up, a turn) or ours sending it at
+     the wrong time.
+   - Found by step 4 (2026-12-03), open: the wolf's attacks (all twelve
+     of `WolfRace`'s `ATKE`, run with `vrm-tool hkb-run`) raise no
+     `HitFrame`; its clips carry six in all. Ours lands a blow only on
+     `HitFrame`, so wolves (and whatever creatures are alike) never hit.
+     Find what SE lands a creature's blow on.
    - Queued, for `plans/combat-ai.md` (NPC shouts in a fight, never
      read in SE): whether an NPC moves, swings or casts while it shouts,
      and how often it shouts beyond its voice's recovery. And, for

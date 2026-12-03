@@ -1,7 +1,7 @@
 # Plan: restructure combat AI around evaluated options
 
 **Status: revised 2026-11-29; steps 2 and 3a done 2026-12-01, 3b
-2026-12-02, 3c and 3d 2026-12-03.** Step 0 done (`research/combat-ai.md`;
+2026-12-02, 3c, 3d and 4 2026-12-03.** Step 0 done (`research/combat-ai.md`;
 autotest31 and 32 run in SE: `research/autotest31.md`,
 `research/autotest32.md`). Step 1's harness done
 (`src/ai/fight_harness.rs`). Step 0b's batch run (autotest33,
@@ -455,6 +455,26 @@ one more case:
   - Power attacks: 0 of 81 blows at 1, 4 of 135 at 0.25 and with no style;
     ours chooses one with chance `offensive × 0.6` (60% at 1). Refit
     `POWER_ATTACK_CHANCE` too (it moves in step 3a).
+- Done 2026-12-03 (`ActorRuntime::combat_step`,
+  `known_ambiguities/combat-movement.md`). The vanilla humanoid graph
+  (`vrm-tool hkb-run`): a one-handed basic attack opens its chain window
+  (`AttackWinStart`) 0.9 s in and leaves the attack state (`attackStop`)
+  at 1.3 s; an attack sent in the window chains at once. A strike now
+  ends at the window, or else when the graph leaves its attack state (a
+  bash, a creature's attack), with a 3 s fallback; the next decision
+  point is a re-check (`RECHECK`, 0.18 s, step 3a's) after the end. So a
+  chained swing is 0.9 + 0.18 = 1.08 s (SE 1.06 to 1.11) and the first
+  pause 1.26 s (SE: many at 1.20 to 1.26), with no constant of its own:
+  `SWING_TIME` is gone. The re-check clock starts at the window, as SE's
+  spread of 0.06 s needs. The pause and power attack rules were step
+  3a's. Draws already waited for `weaponDraw`; equips are step 5's.
+  Traces re-blessed: strikes end at 0.67 to 1.87 s by clip and bashes at
+  their exit (1.45 s; they were 0.88 s), so fights moved (the duel's B
+  outlives the 20 s at 0.11, the Vigilant's opponent dies at 18.6 s
+  rather than 10.9). Found by it, for ROADMAP: some attacks and bashes
+  sent are dropped by the graph at once (back to idle within 0.3 s),
+  which the timer hid; and the wolf's attacks raise no `HitFrame`, so
+  wolves land no blows.
 
 ### 5. `CombatInventory`
 

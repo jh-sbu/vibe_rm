@@ -29,13 +29,19 @@ multiplier 1) against an unarmed NPC held by `SetRestrained`
 
 ## Chosen
 
-- A fighter decides whether to strike at decision points: a strike's end,
-  and every 0.18 s (`RECHECK`) while it waits in reach. At each it strikes
+- A fighter decides whether to strike at decision points: 0.18 s
+  (`RECHECK`) after a strike's end, and every 0.18 s while it waits in
+  reach. A strike ends when its graph opens the attack's chain window
+  (step 4; `combat-movement.md` has the rule): 0.9 s into a one-handed
+  basic attack at speed 1, so a chained swing comes 1.08 s after the last
+  (SE: 1.06 to 1.11), and the first pause 1.26 s (SE: many of its 1.15 to
+  1.5 s gaps were 1.20 to 1.26 s, autotest33). At each it strikes
   with chance Offensive Mult, kept within 0.05 to 0.95 (an Offensive Mult
   of 0 still fights; SE's keen fighters paused a twentieth of the time).
 - So the chained share is the chance, and a pause is a whole number of
   re-checks, geometric in it. Binned as SE's (chained; 1.15 to 1.5 s; 1.5
-  to 2; 2 to 3; 3 to 5; over 5), against a 1.1 s swing, with SE's in
+  to 2; 2 to 3; 3 to 5; over 5), against a 1.1 s swing (before step 4;
+  now 1.08 s, the window's 0.9 s plus a re-check), with SE's in
   brackets:
   - 0: 5 (6), 9 (9), 8 (16), 20 (9), 25 (16), 32 (44).
   - 0.25: 25 (23), 33 (37), 18 (19), 20 (15), 4 (3), 0 (1).
@@ -85,5 +91,6 @@ multiplier 1) against an unarmed NPC held by `SetRestrained`
 - Every guard rule above: how often SE's NPCs block, for how long, how
   that follows Defensive Mult and a shield, and how often they bash back
   (a probe is queued in `plans/ROADMAP.md`).
-- The swing's length is still `SWING_TIME` (1.1 s; SE 1.06 to 1.11 s),
-  until step 4 takes it from the graph.
+- Whether SE's re-check clock starts at the chain window's opening, as
+  ours does. A clock running all along would spread chained gaps over
+  0.9 to 1.08 s; SE's spread over 0.06 s.

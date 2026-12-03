@@ -259,7 +259,7 @@ mod tests {
             .exec
             .combat
             .get_or_insert_with(|| crate::ai::combat::Combat::new(PLAYER_REF));
-        c.set_swing(if on { 0.5 } else { 0.0 });
+        c.set_swing(on);
     }
 
     /// The weapons lying in the world, by base.

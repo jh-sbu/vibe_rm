@@ -11,52 +11,65 @@
   2.87 A swing on
   2.87 A disarmed
   2.90 A holds none
-  3.97 A swing off
-  4.10 A swing on
-  4.10 B swing on
-  4.47 A hit by B with IronSword
-  4.60 B hit by A with Unarmed
-  5.20 A swing off
-  5.20 B swing off
-  5.60 A swing on
-  5.80 B swing on
-  6.10 B hit by A with Unarmed
-  6.17 A hit by B with IronSword
-  6.90 B swing off
-  7.10 B swing on
-  7.47 A hit by B with IronSword
-  7.80 A swing off
-  8.20 B swing off
-  8.40 B swing on
-  8.77 A hit by B with IronSword
-  9.53 A guard on
-  9.87 A hit+blocked by B with IronSword
- 10.60 B swing off
- 10.73 A guard off
- 10.80 B swing on
- 11.17 A hit by B with IronSword
- 11.90 B swing off
- 12.10 B swing on
- 12.30 A swing on
- 12.47 A hit by B with Unarmed
- 12.80 B hit by A with Unarmed
- 13.20 B swing off
- 13.40 A swing off
- 13.40 B guard on
- 13.80 A swing on
- 13.83 B swing on
- 13.83 B guard off
- 13.90 A hit+bash by B with IronSword
- 13.90 A swing off
- 14.73 B swing off
- 15.33 B swing on
- 15.70 A hit by B with Unarmed
- 16.37 A swing on
- 16.43 B swing off
- 16.83 B swing on
- 16.87 B hit by A with Unarmed
- 17.20 A hit by B with Unarmed
- 17.47 A swing off
- 17.87 A swing on
-end A health 0.410
-end B health 0.794
+  2.97 A swing off
+  3.30 B swing on
+  3.33 A guard on
+  3.67 A hit+blocked by B with Unarmed
+  4.20 B swing off
+  4.57 A guard off
+  4.60 B swing on
+  4.67 A hit+bash by B with IronSword
+  4.87 B swing off
+  5.07 B swing on
+  5.43 A hit by B with IronSword
+  5.97 B swing off
+  6.27 A guard on
+  6.57 B swing on
+  6.63 A hit+bash by B with IronSword
+  6.63 A guard off
+  6.67 A swing on
+  6.83 B swing off
+  6.87 A swing off
+  7.03 B swing on
+  7.40 A hit by B with IronSword
+  7.93 B swing off
+  8.33 A swing on
+  8.37 B guard on
+  8.83 B hit+blocked by A with Unarmed
+  9.03 A swing off
+  9.43 A swing on
+  9.63 A swing off
+  9.97 B guard off
+ 10.20 B swing on
+ 10.43 A swing on
+ 10.57 A hit by B with IronSword
+ 10.93 B hit by A with Unarmed
+ 11.10 B swing off
+ 11.13 A swing off
+ 11.33 A swing on
+ 11.47 A swing off
+ 11.90 B swing on
+ 12.27 A hit by B with IronSword
+ 12.27 A swing on
+ 12.77 B hit by A with Unarmed
+ 12.80 B swing off
+ 12.97 A swing off
+ 13.00 B swing on
+ 13.37 A hit by B with Unarmed
+ 13.90 B swing off
+ 14.50 B swing on
+ 14.57 A swing on
+ 14.87 A hit by B with IronSword
+ 15.07 B hit by A with Unarmed
+ 15.27 A swing off
+ 15.40 B swing off
+ 16.40 B swing on
+ 16.47 A swing on
+ 16.77 A hit by B with Unarmed
+ 16.97 B hit by A with Unarmed
+ 17.17 A swing off
+ 17.30 B swing off
+ 17.70 B swing on
+ 17.73 A guard on
+end A health 0.463
+end B health 0.758

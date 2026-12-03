@@ -11,28 +11,65 @@
   2.87 A swing on
   3.30 B hit by A with IronMace
   3.70 B guard on
+  3.97 A swing off
+  4.17 A swing on
   4.30 B guard off
-  4.40 B hit+bash by A with IronMace
-  4.87 A swing off
+  4.53 B swing on
+  4.60 B hit by A with IronMace
+  4.90 A hit by B with Unarmed
+  5.27 A swing off
+  5.43 B swing off
   5.67 A swing on
-  6.10 B hit by A with IronMace
-  6.77 A swing off
-  6.97 B swing on
-  7.17 A swing on
-  7.33 A hit by B with IronSword
-  7.83 B hit+power by A with IronMace
-  8.07 B swing off
-  8.27 A swing off
-  8.37 B hit+power by A with IronMace
-  9.00 A swing on
-  9.43 B hit by A with IronMace
-  9.43 B dying
-  9.43 B dies
-  9.43 A combat state 0 at none
-  9.43 B combat state 0 at none
-  9.43 A swing off
-  9.43 A drawn off
-  9.43 A targets none
-  9.43 B targets none
-end A health 0.920
-end B health 0.000
+  5.80 A swing off
+  5.83 B swing on
+  5.87 A guard on
+  6.20 A hit+blocked by B with IronSword
+  6.73 B swing off
+  6.93 B swing on
+  7.00 A guard off
+  7.30 A hit+bash by B with IronSword
+  7.83 B swing off
+  8.03 B swing on
+  8.40 A hit by B with IronSword
+  8.93 B swing off
+  9.30 A swing on
+  9.33 B guard on
+  9.73 B hit+blocked by A with IronMace
+ 10.37 B guard off
+ 10.40 A swing off
+ 10.60 B swing on
+ 10.97 A hit by B with Unarmed
+ 11.50 B swing off
+ 11.80 A swing on
+ 12.23 B hit by A with IronMace
+ 12.90 A swing off
+ 13.03 B swing on
+ 13.10 A swing on
+ 13.40 A hit by B with Unarmed
+ 13.53 B hit by A with IronMace
+ 13.93 B swing off
+ 14.20 A swing off
+ 14.73 B swing on
+ 15.10 A hit by B with Unarmed
+ 15.63 B swing off
+ 15.73 A swing on
+ 15.83 B swing on
+ 16.17 B hit by A with IronMace
+ 16.20 A hit by B with Unarmed
+ 16.73 B swing off
+ 16.83 A swing off
+ 17.33 B swing on
+ 17.43 A swing on
+ 17.70 A hit by B with Unarmed
+ 17.87 B hit by A with IronMace
+ 18.23 B swing off
+ 18.53 A swing off
+ 19.13 A swing on
+ 19.57 B hit by A with IronMace
+ 19.97 B swing on
+ 20.23 A swing off
+ 20.33 A hit by B with IronSword
+ 20.73 A guard on
+ 20.87 B swing off
+end A health 0.513
+end B health 0.111
