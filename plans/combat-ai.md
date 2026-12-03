@@ -247,7 +247,7 @@ one more case:
   probes' own records (level 1 swordsmen of each Offensive Mult, the
   unarmed target, the potion fighter, the archers) are written by
   `src/ai/fight_setup.rs` into a temp plugin loaded after the masters.
-  Agreeing today (20): rearm 2.83 s after a disarm; nothing drawn out of
+  Agreeing today (23): rearm 2.83 s after a disarm; nothing drawn out of
   combat; no potion above the bleedout line; no pickup with a weapon in
   hand; the Vigilant heals from 0.18 and stops by 0.27; a 0.9 stagger's
   length and `bEquipOK`; a coward fleeing a brute at once; Disarm's level
@@ -259,7 +259,8 @@ one more case:
   allies; a follower-faction member taking on the player's attacker
   and a teammate doing so (`followers.md`); a warlock given a staff fighting with it, its charge
   use not cut by `DestructionMod` (`staffs.md`); a bow-only archer backed
-  off before its bow is out (step 3c). Failing, by step:
+  off before its bow is out (step 3c); an Average NPC not fleeing a
+  level 20 fighter, whole, at 40% or at 18% (the check fixed 2026-12-03). Failing, by step:
   - 5 (10): removal, unequip and a fight starting again not rearming; an
     archer not taking its sword; the disarm not staggering, not waiting
     on `bEquipOK`, working under `bNoStagger`; a sword taken during or
@@ -279,6 +280,12 @@ one more case:
     a back-run had closed again), past 250 in three seeds; it agrees, and
     the old rule fails it.
   - 3d (2): an Average fleeing a level 20 fighter, unharmed or at 18%.
+    Fixed 2026-12-03, by the check: it toughened the fighter (5000
+    health) and left the unharmed Average at its own 50, where the probes
+    left the fighter as it was (50 health: no autocalc) and set the
+    Average to 300 (autotest22, whole and at 40%) or 3000 at 18%
+    (autotest23). Mirroring them, ours agrees in three seeds each, before
+    step 3d's changes too (`combat-fleeing.md`).
   - 6a (1): a held Vigilant warding a held warlock's spells.
   - 7 (2): no potions at bleedout, no floor pickup.
   - 8 (4): switching to whoever hits it, no new target when the old is

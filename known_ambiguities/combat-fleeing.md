@@ -77,11 +77,9 @@ not a health threshold. It is compared with a *threat ratio*:
 
 ## Observed in Skyrim SE (autotest22)
 
-`research/autotest22.md`, Flee: an Average NPC unharmed, and another at 40%,
-set on a level 20 fighter, didn't flee in 12 s, their health falling to 72%
-and 18%, staying within 60 to 240 units in combat. Ours would likely have the
-second flee (its strength at 18% against a level 20 fighter's is well under
-`fConfidenceAverage`, 0.15): differs, unexplained.
+`research/autotest22.md`, Flee: an Average NPC at 300 health unharmed, and
+another at 40% of it, set on a level 20 fighter, didn't flee in 12 s, their
+health falling to 72% and 18%, staying within 60 to 240 units in combat.
 
 autotest23 (`research/autotest23.md`, Flee): an Average NPC with 3000 health
 set to 18% against a level 20 fighter fought on for 20 s, `IsFleeing` 0. A
@@ -92,12 +90,23 @@ match ours (`fFleeIsSafeTimer` 30, `fCombatFleeDistanceInterior` 2048 /
 `fCombatStrengthUpdateTime` 1, `fCombatThreatRatioUpdateTime` 5,
 `fCombatGroupCombatStrengthUpdateTime` 2,
 `fCombatLowFleeingTargetHitPercent` 0.25,
-`fCombatDetectionFleeingLostRemoveTime` 30). So Average confidence doesn't
-flee at 18% here, and ours still would: differs, the cause open. The
-conformance suite (`src/ai/conformance.rs`, `fleeing`, 2026-11-29) found
-ours flees the unharmed case too: an Average NPC set on by a level 20
-fighter fled after 5.3 and 10.2 s (two seeds), once hurt, where SE's
-fought on for 12 s.
+`fCombatDetectionFleeingLostRemoveTime` 30).
+
+Ours agrees with all three (`src/ai/conformance.rs`, `fleeing`, three seeds
+each, 2026-12-03): none flees. The level 20 fighter is the probes' record,
+without "Auto calc stats", so its health is its race's starting health
+plus its offset (0), 50 whatever its level, as ours reads it (a user's
+research page, UESP User:Alfwyn/Sandbox2,
+[revision 2306352](https://en.uesp.net/w/index.php?oldid=2306352): without
+autocalc a stat is the race's starting value plus the offset; with it,
+health also gains (level − 1) × (5 + the class's weight)). Against an
+Average NPC of 300 health, or 540, its strength is the smaller, and the
+ratio stays near or above the highest line the modifier allows (1.15). The
+earlier "differs" (an Average fleeing after 5.3 and 10.2 s, and at 18% at
+once) was the check's setup, not the rule: it gave the fighter 5000 health
+and left the Average at its own 50. A probe that tells the rule apart
+would need an Average NPC truly outmatched, unharmed and hurt, against a
+fighter with health of its own.
 
 ## Unconfirmed
 

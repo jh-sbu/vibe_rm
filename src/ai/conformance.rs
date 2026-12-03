@@ -809,15 +809,17 @@ fn staggering() {
 #[test]
 #[ignore = "requires installed Skyrim SE assets and a headless GPU"]
 fn fleeing() {
-    // `who` set on by `by` (both ways), `health` its health (and that
-    // fraction of it, when below 1); whether and when it flees in `secs`.
-    let run = |seed, who: &str, by: &str, health: Option<(f32, f32)>, secs| {
+    // `who` set on by `by` (both ways), 250 apart, `by` made tough or
+    // not; `health` sets `who`'s health, and that fraction left of it
+    // after 1.5 s, as the probes did. Whether and when it flees in `secs`.
+    let run = |seed, who: &str, by: &str, tough_by: bool, health: Option<(f32, f32)>, secs| {
         let mut f = Fight::seeded(&[], seed);
-        let a = f.spawn("A", &npc(who), 0.0, -100.0);
-        let b = f.spawn("B", &npc(by), 0.0, 150.0);
-        tough(&mut f, b);
-        f.run(1.0);
-        if let Some((most, frac)) = health {
+        let a = f.spawn("A", &npc(who), 0.0, -125.0);
+        let b = f.spawn("B", &npc(by), 0.0, 125.0);
+        if tough_by {
+            tough(&mut f, b);
+        }
+        if let Some((most, _)) = health {
             f.force_value(a, "Health", most);
             f.call(
                 a,
@@ -825,7 +827,9 @@ fn fleeing() {
                 "restoreactorvalue",
                 &[Value::String("Health".into()), Value::Float(10000.0)],
             );
-            f.run(0.2);
+        }
+        f.run(1.5);
+        if let Some((most, frac)) = health.filter(|h| h.1 < 1.0) {
             f.damage_value(a, "Health", most * (1.0 - frac));
         }
         f.fight(b, a, true);
@@ -834,19 +838,33 @@ fn fleeing() {
     };
     let coward: Vec<_> = SEEDS[..2]
         .iter()
-        .map(|&s| run(s, "Coward", "Brute", None, 3.0))
+        .map(|&s| run(s, "Coward", "Brute", true, None, 3.0))
         .collect();
-    let average: Vec<_> = SEEDS[..2]
+    let average = |health| -> Vec<_> {
+        SEEDS
+            .iter()
+            .map(|&s| run(s, "Average", "Level20Fighter", false, Some(health), 12.0))
+            .collect()
+    };
+    let unharmed = average((300.0, 1.0));
+    let at_40 = average((300.0, 0.4));
+    let at_18: Vec<_> = SEEDS
         .iter()
-        .map(|&s| run(s, "Average", "Level20Fighter", None, 12.0))
-        .collect();
-    let hurt: Vec<_> = SEEDS[..2]
-        .iter()
-        .map(|&s| run(s, "Average", "Level20Fighter", Some((3000.0, 0.18)), 20.0))
+        .map(|&s| {
+            run(
+                s,
+                "Average",
+                "Level20Fighter",
+                false,
+                Some((3000.0, 0.18)),
+                20.0,
+            )
+        })
         .collect();
     verdict(&[
         (
-            // SE: a coward set on by a level 50 brute fled at once.
+            // SE (autotest4): a coward set on by a level 50 brute fled at
+            // once.
             "a coward flees a brute within 1 s",
             Expect::Passes,
             agrees(
@@ -855,19 +873,25 @@ fn fleeing() {
             ),
         ),
         (
-            // SE: an Average NPC, unharmed, didn't flee a level 20 fighter
-            // in 12 s (autotest22), its health falling to 72%. Ours flees
-            // within it, once hurt.
-            "an unharmed Average doesn't flee a level 20 fighter, 12 s",
-            Expect::Fails("step 3d"),
-            agrees(average.iter().all(Option::is_none), times(&average)),
+            // SE (autotest22): an Average NPC at 300 health, unharmed, set
+            // on a level 20 fighter, didn't flee in 12 s, its health
+            // falling to 72%. The fighter (no autocalc) has 50 health.
+            "an unharmed Average at 300 doesn't flee a level 20 fighter, 12 s",
+            Expect::Passes,
+            agrees(unharmed.iter().all(Option::is_none), times(&unharmed)),
         ),
         (
-            // SE: an Average NPC with 3000 health at 18% fought on for 20 s
-            // (autotest23; autotest22's at 40% fell to 18% and didn't flee).
-            "an Average at 18% doesn't flee a level 20 fighter, 20 s",
-            Expect::Fails("step 3d"),
-            agrees(hurt.iter().all(Option::is_none), times(&hurt)),
+            // SE (autotest22): the same at 40%, falling to 18%.
+            "an Average at 40% of 300 doesn't flee a level 20 fighter, 12 s",
+            Expect::Passes,
+            agrees(at_40.iter().all(Option::is_none), times(&at_40)),
+        ),
+        (
+            // SE (autotest23): an Average NPC at 18% of 3000 fought on for
+            // 20 s, `IsFleeing` 0.
+            "an Average at 18% of 3000 doesn't flee a level 20 fighter, 20 s",
+            Expect::Passes,
+            agrees(at_18.iter().all(Option::is_none), times(&at_18)),
         ),
     ]);
 }
