@@ -471,10 +471,11 @@ one more case:
   Traces re-blessed: strikes end at 0.67 to 1.87 s by clip and bashes at
   their exit (1.45 s; they were 0.88 s), so fights moved (the duel's B
   outlives the 20 s at 0.11, the Vigilant's opponent dies at 18.6 s
-  rather than 10.9). Found by it, for ROADMAP: some attacks and bashes
-  sent are dropped by the graph at once (back to idle within 0.3 s),
-  which the timer hid; and the wolf's attacks raise no `HitFrame`, so
-  wolves land no blows.
+  rather than 10.9). Found by it, for ROADMAP: chained swings sent in
+  the window's last 0.15 s are thrown away by the outgoing clip's
+  `attackStop` during the combo blend, where SE landed them (the other
+  short strikes are bashes, which are short, and real interruptions);
+  and the wolf's attacks raise no `HitFrame`, so wolves land no blows.
 
 ### 5. `CombatInventory`
 

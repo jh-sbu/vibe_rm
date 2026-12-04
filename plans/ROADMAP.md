@@ -2397,12 +2397,38 @@ readings are applied (see Done; autotest23 and autotest24's on
      and the 1.08 s chained swing comes from the graph's 0.9 s window
      plus step 3a's 0.18 s re-check (`combat-movement.md`). Next: step 5
      (`CombatInventory`).
-   - Found by step 4 (2026-12-03), open: some attacks and bashes NPCs
-     send are dropped by the graph at once (it is back in an idle state
-     within 0.3 s, `attackStop` raised; seen from `1HM_Readied_Shield_State`
-     and `1HM_H2H_Readied`, often a bash). Which, and why: the graph's
-     conditions on the attack (a guard up, a turn) or ours sending it at
-     the wrong time.
+   - Found by step 4 (2026-12-03), investigated: strikes the graph ends
+     within 0.5 s of their start. In the harness's seven fights, 22:
+     - 8 chained swings killed by the clip being left. A chain
+       (`attackStart` from `AttackRight_State` to `AttackLeft_State` or
+       back, `1HM_AttackBehavior` in `1hm_behavior.hkx`) cross-fades over
+       `blendAttackCombo` (the graph's own default, 0.15 s; nothing sets
+       it). Sent in the last 0.15 s of the window (1.15 to 1.3 s), the
+       outgoing clip still plays during the fade and raises its
+       `AttackWinEnd` / `attackStop` at 1.3 s, and `1HM_Behavior`'s
+       `AttackState --attackStop--> 1HM_Ready_State` throws the new swing
+       away (reproduced with `vrm-tool hkb-run`: a chain sent 1.25 s into
+       either clip). The fade's event mode is `Default`; our runtime keeps
+       the side being left from hearing events then, not from raising
+       them. Skyrim SE doesn't drop these: many of autotest33's gaps were
+       1.20 to 1.26 s, chains started in that last 0.15 s, and they landed;
+       autotest32 saw no `attackStop` across 27 chained swings. So SE
+       either ignores what the outgoing generator raises during such a
+       fade (as `IGNORE_FROM_GENERATOR`'s name suggests, which `Default`
+       is taken as) or blends combos in under 0.04 s. Undecided: changing
+       the runtime's event routing touches every graph's fades.
+     - 7 bashes, not drops: the engine's `bashStart` takes
+       `1HM_Ready_State --bashStart--> Bash_State` straight into the
+       nested `DefaultBlockBash` (flag 0x2000), skipping the intro, and
+       that strike is about 0.3 s, its `HitFrame` at once; the traces show
+       their blows.
+     - 4 attacks ended by the hands' graph variables changing mid-swing
+       (`RootBoneSwitch_MSG`, `DualWieldShieldBoneRootMSG`): a disarm, a
+       caster's hands. Correct.
+     - 3 unarmed attacks sent in the frame the engine had already sent
+       `staggerStart`: the graph, staggered, ends them. Correct, though
+       the fighter could see the stagger before deciding (its step runs
+       after the hit is resolved).
    - Found by step 4 (2026-12-03), open: the wolf's attacks (all twelve
      of `WolfRace`'s `ATKE`, run with `vrm-tool hkb-run`) raise no
      `HitFrame`; its clips carry six in all. Ours lands a blow only on
