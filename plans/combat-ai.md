@@ -473,7 +473,9 @@ one more case:
   outlives the 20 s at 0.11, the Vigilant's opponent dies at 18.6 s
   rather than 10.9). Found by it, for ROADMAP: chained swings sent in
   the window's last 0.15 s are thrown away by the outgoing clip's
-  `attackStop` during the combo blend, where SE landed them (the other
+  `attackStop` during the combo blend, where SE landed them (fixed
+  2026-12-05 in the behaviour runtime: a deaf state being left raises
+  events to the engine only; the other
   short strikes are bashes, which are short, and real interruptions);
   and the wolf's attacks raise no `HitFrame`, so wolves land no blows.
 

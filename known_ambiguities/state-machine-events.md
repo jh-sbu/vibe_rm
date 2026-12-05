@@ -77,3 +77,20 @@ Unconfirmed: what we chose.
 - `PROCESS_ALL` also offers events to the state being left while it fades out
   (its nested machines and modifiers hear them); every other mode, including
   `DEFAULT`, leaves it deaf, as before. `IGNORE_TO_GENERATOR` is not acted on.
+- A deaf state being left (every mode but `PROCESS_ALL`) also raises events to
+  the engine only (2026-12-05): what its clips' triggers, its expression
+  modifiers and its nested machines' state changes raise during the fade is
+  reported (sounds, footsteps, `HitFrame`) but queued for no state machine.
+  Before, it was queued like any other. The reason is Skyrim SE: a
+  one-handed attack's chain (`1HM_AttackBehavior`, `attackStart` between
+  `AttackRight_State` and `AttackLeft_State`) cross-fades over
+  `blendAttackCombo` (0.15 s, the graph's default) with event mode `DEFAULT`.
+  Sent in the window's last 0.15 s, the outgoing clip's `attackStop` at 1.3 s
+  fell inside the fade, and `1HM_Behavior`'s `AttackState --attackStop-->
+  1HM_Ready_State` ended the new attack (`vrm-tool hkb-run`). SE's swordsmen
+  landed such chains: many of autotest33's gaps between blows were 1.20 to
+  1.26 s (`research/autotest33.md`), and autotest32 saw no `attackStop`
+  across 27 chained swings (`research/autotest32.md`). The rule is ours,
+  read from the enumerator's name and those readings; no public source says
+  whether Havok ignores events a generator being left raises, or only those
+  sent to it. Another reading fitting them is a combo blend under 0.04 s.

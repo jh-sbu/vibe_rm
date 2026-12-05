@@ -2415,8 +2415,14 @@ readings are applied (see Done; autotest23 and autotest24's on
        autotest32 saw no `attackStop` across 27 chained swings. So SE
        either ignores what the outgoing generator raises during such a
        fade (as `IGNORE_FROM_GENERATOR`'s name suggests, which `Default`
-       is taken as) or blends combos in under 0.04 s. Undecided: changing
-       the runtime's event routing touches every graph's fades.
+       is taken as) or blends combos in under 0.04 s. Fixed 2026-12-05
+       the first way (the user's choice): a state being left that is deaf
+       to events (every event mode but `ProcessAll`) raises them to the
+       engine only, queued for no state machine
+       (`known_ambiguities/state-machine-events.md`). The harness's early
+       plain attacks went from 8 to 2 (the 2 a disarm's hand change), and
+       the chained shares moved towards SE's (0.93 at Offensive Mult 1,
+       was 0.86; SE 0.95).
      - 7 bashes, not drops: the engine's `bashStart` takes
        `1HM_Ready_State --bashStart--> Bash_State` straight into the
        nested `DefaultBlockBash` (flag 0x2000), skipping the intro, and

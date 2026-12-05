@@ -565,6 +565,10 @@ struct Ctx<'a> {
     changes: &'a mut u64,
     clips: &'a mut dyn ClipSource,
     trace: Option<&'a mut Vec<String>>,
+    /// Inside a state being left whose cross-fade doesn't let it hear
+    /// events (any event mode but `ProcessAll`): what it raises reaches the
+    /// engine but drives no state machine (`raise_event`).
+    deaf: u32,
 }
 
 impl Ctx<'_> {
@@ -705,15 +709,28 @@ impl Ctx<'_> {
         else {
             return;
         };
+        self.raise_event(id, payload);
+    }
+
+    /// Report a graph event to the engine and, unless it comes from a state
+    /// being left that is deaf to events (`deaf`), queue it for the graph's
+    /// state machines. Skyrim SE landed chained swings started in the last
+    /// 0.15 s of an attack's window (`research/autotest33.md`), which the
+    /// outgoing clip's `attackStop`, raised during the `blendAttackCombo`
+    /// cross-fade, would otherwise end
+    /// (`known_ambiguities/state-machine-events.md`).
+    fn raise_event(&mut self, id: usize, payload: Option<String>) {
         self.raised.push(Raised {
             event: self.shared.event_names[id].clone(),
             payload,
             taken: false,
         });
-        self.queue.push_back(Event {
-            id,
-            raised: Some(self.raised.len() - 1),
-        });
+        if self.deaf == 0 {
+            self.queue.push_back(Event {
+                id,
+                raised: Some(self.raised.len() - 1),
+            });
+        }
     }
 
     fn rand(&mut self) -> u64 {
@@ -1689,6 +1706,7 @@ impl Ctx<'_> {
             Kind::Clip(c) => self.advance_clip(gi, g, c, dt),
             Kind::Machine(m) => {
                 m.elapsed += dt;
+                let hears = m.from_hears;
                 if let Some((f, t, len)) = &mut m.from {
                     *t += dt;
                     if *t >= *len {
@@ -1697,7 +1715,11 @@ impl Ctx<'_> {
                         m.from_hears = false;
                         self.deactivate(*f);
                     } else {
+                        // A state being left deaf to events raises them to
+                        // the engine only.
+                        self.deaf += u32::from(!hears);
                         self.advance(f, dt);
+                        self.deaf -= u32::from(!hears);
                     }
                 }
                 let Kind::Machine(m) = &mut node.kind else {
@@ -2089,15 +2111,7 @@ impl Ctx<'_> {
                                 && !was_true[i]
                                 && let Some(id) = self.shared.event_id(event)
                             {
-                                self.raised.push(Raised {
-                                    event: self.shared.event_names[id].clone(),
-                                    payload: None,
-                                    taken: false,
-                                });
-                                self.queue.push_back(Event {
-                                    id,
-                                    raised: Some(self.raised.len() - 1),
-                                });
+                                self.raise_event(id, None);
                             }
                             was_true[i] = now;
                         }
@@ -2552,6 +2566,7 @@ impl Instance {
             changes: &mut self.changes,
             clips,
             trace: self.trace.as_mut(),
+            deaf: 0,
         }
     }
 
@@ -2676,6 +2691,7 @@ impl Instance {
                 changes: &mut 0,
                 clips: &mut |_: &str| None,
                 trace: None,
+                deaf: 0,
             };
             ctx.collect(root, 1.0, None, &mut out);
         }
@@ -7310,6 +7326,91 @@ mod tests {
             i.update(1.0, &mut durations);
             assert_eq!(playing(&i), [("B".into(), 1.0)]);
         }
+    }
+
+    /// An outer machine leaves its first state on `Stop`; inside it, `Go`
+    /// cross-fades for a second from clip `A`, which raises `Stop` half a
+    /// second in, to `B` (a chained attack and its outgoing clip's
+    /// `attackStop`).
+    fn outgoing_raise_graph(mode: EventMode) -> BehaviorGraph {
+        let mut go = Transition::new(0, 1, None);
+        go.blend = Some(1.0);
+        go.event_mode = mode;
+        let stop = Trigger {
+            time: 0.5,
+            from_end: false,
+            event: 1,
+            payload: None,
+        };
+        let gens = vec![
+            Generator::StateMachine {
+                name: "Outer".into(),
+                start: 0,
+                start_variable: None,
+                start_mode: Default::default(),
+                sync_variable: None,
+                change_event: None,
+                states: vec![
+                    state(0, 1, vec![Transition::new(1, 1, None)]),
+                    state(1, 4, vec![]),
+                ],
+                wildcards: vec![],
+            },
+            Generator::StateMachine {
+                name: "Inner".into(),
+                start: 0,
+                start_variable: None,
+                start_mode: Default::default(),
+                sync_variable: None,
+                change_event: None,
+                states: vec![state(0, 2, vec![go]), state(1, 3, vec![])],
+                wildcards: vec![],
+            },
+            clip("A", ClipMode::SinglePlay, vec![stop]),
+            clip("B", ClipMode::SinglePlay, vec![]),
+            clip("Ready", ClipMode::Looping, vec![]),
+        ];
+        BehaviorGraph::new("G", Some(0), gens, vec!["Go".into(), "Stop".into()])
+    }
+
+    #[test]
+    fn a_deaf_state_being_left_raises_events_to_the_engine_only() {
+        for (mode, outer_left) in [
+            (EventMode::Default, false),
+            (EventMode::IgnoreFromGenerator, false),
+            (EventMode::ProcessAll, true),
+        ] {
+            let mut i = instance(outgoing_raise_graph(mode));
+            i.update(0.1, &mut durations);
+            assert!(i.handle_event("Go", &mut durations));
+            // A passes 0.5 s while it fades out.
+            i.update(0.6, &mut durations);
+            let raised: Vec<String> = i.take_raised().into_iter().map(|r| r.event).collect();
+            assert!(raised.iter().any(|e| e == "Stop"), "{mode:?}: {raised:?}");
+            let states = i.active_states();
+            assert_eq!(
+                states
+                    .iter()
+                    .any(|s| s == "s1" && !states.contains(&"s0".to_owned())),
+                outer_left,
+                "{mode:?}: {states:?}"
+            );
+        }
+        // The state entered still drives the machines with what it raises.
+        let mut g = outgoing_raise_graph(EventMode::Default);
+        if let Generator::Clip { triggers, .. } = &mut g.generators[3] {
+            triggers.push(Trigger {
+                time: 0.2,
+                from_end: false,
+                event: 1,
+                payload: None,
+            });
+        }
+        let mut i = instance(g);
+        i.update(0.1, &mut durations);
+        assert!(i.handle_event("Go", &mut durations));
+        i.update(0.3, &mut durations);
+        assert!(playing(&i).iter().any(|p| p.0 == "Ready"));
     }
 
     fn event_mode_property_graph() -> BehaviorGraph {

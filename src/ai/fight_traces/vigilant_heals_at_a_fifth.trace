@@ -60,18 +60,16 @@
  17.47 Vigilant swing off
  17.87 Vigilant swing on
  17.90 B swing on
- 18.00 Vigilant swing off
- 18.20 Vigilant swing on
  18.27 Vigilant hit by B with Unarmed
- 18.63 B hit by Vigilant with Unarmed
- 18.63 B dying
- 18.63 B dies
- 18.63 Vigilant combat state 0 at none
- 18.63 B combat state 0 at none
- 18.63 Vigilant swing off
- 18.63 Vigilant drawn off
- 18.63 Vigilant targets none
- 18.63 B swing off
- 18.63 B targets none
+ 18.30 B hit by Vigilant with Unarmed
+ 18.30 B dying
+ 18.30 B dies
+ 18.30 Vigilant combat state 0 at none
+ 18.30 B combat state 0 at none
+ 18.30 Vigilant swing off
+ 18.30 Vigilant drawn off
+ 18.30 Vigilant targets none
+ 18.30 B swing off
+ 18.30 B targets none
 end Vigilant health 0.234
 end B health 0.000
